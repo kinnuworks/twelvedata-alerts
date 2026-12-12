@@ -389,9 +389,17 @@ func (s *Service) applyWarmUp(name, interval string, closes []Close, err error) 
 				last = h.Start
 			}
 		}
-		if len(closes) > 0 && last.Before(want) && s.now().Sub(limit) < WarmUpPatience {
+		since := s.now().Sub(limit)
+		missing := len(closes) > 0 && last.Before(want)
+		// A longer candle is listed before its last minute is in; its close is then a minute old.
+		unsettled := se.dur > time.Minute && !last.Before(want) && since < WarmUpSettle
+		if (missing || unsettled) && since < WarmUpPatience {
+			wait := WarmUpRetry
+			if unsettled {
+				wait = WarmUpSettle - since
+			}
 			se.fetching = true
-			time.AfterFunc(WarmUpRetry, func() {
+			time.AfterFunc(wait, func() {
 				s.jobs <- func() {
 					se.fetching = false
 					if sy := s.symbols[key(name)]; sy != nil && sy.series[interval] == se {
@@ -544,10 +552,14 @@ func (s *Service) apply(t Tick, replay bool) ([]alert.Alert, []StateRow) {
 }
 
 // WarmUpRetry is how long to wait before asking again for history that lacks the newest closed
-// candle; WarmUpPatience is how long after that candle closed we keep asking.
+// candle; WarmUpPatience is how long after that candle closed we keep asking. WarmUpSettle is how
+// long after a candle longer than a minute closes the API takes to add its last minute: before
+// that, the API lists the candle with the previous minute's close (measured: +18 s stale, +40 s
+// final, 12 Dec), so a warm-up asks again once it has passed.
 var (
 	WarmUpRetry    = 10 * time.Second
 	WarmUpPatience = 2 * time.Minute
+	WarmUpSettle   = 60 * time.Second
 )
 
 // WarmUpRetryAfterError is the first wait after a failed warm-up; it doubles with each failure
