@@ -79,3 +79,14 @@ var schema = []string{
 		PRIMARY KEY (symbol, item_id)
 	)`,
 }
+
+// Boot records one more start of the engine and returns how many starts there have been.
+func Boot(ctx context.Context, db *sql.DB) (int64, error) {
+	if _, err := db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v INTEGER NOT NULL)`); err != nil {
+		return 0, err
+	}
+	var n int64
+	err := db.QueryRowContext(ctx, `INSERT INTO meta (k, v) VALUES ('boots', 1)
+		ON CONFLICT (k) DO UPDATE SET v = v + 1 RETURNING v`).Scan(&n)
+	return n, err
+}

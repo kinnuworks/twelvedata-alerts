@@ -80,3 +80,40 @@ func eval(n *Node, env Env, st *State) bool {
 		return res
 	}
 }
+
+// Check is one comparison as it stands now, for showing a trader how close a rule is to firing.
+type Check struct {
+	Left  string   `json:"left"`
+	Op    string   `json:"op"`
+	Right string   `json:"right"`
+	L     *float64 `json:"left_value"`
+	R     *float64 `json:"right_value"`
+	Holds bool     `json:"holds"`
+}
+
+// Peek reports every comparison's current values and whether it would hold now, without
+// changing st. A crossing holds only if this value would cross from the previous one.
+func (r *Rule) Peek(env Env, st *State) []Check {
+	var out []Check
+	r.root.Walk(func(c *Comparison) {
+		ch := Check{Left: c.Left.Key(), Op: c.Op.Name(), Right: c.Right.Key()}
+		l, okL := c.Left.Resolve(env)
+		rv, okR := c.Right.Resolve(env)
+		if okL {
+			ch.L = &l
+		}
+		if okR {
+			ch.R = &rv
+		}
+		if okL && okR {
+			var prev *Pair
+			if st != nil && c.ID < len(st.Prev) && st.Prev[c.ID].OK {
+				p := st.Prev[c.ID]
+				prev = &Pair{L: p.L, R: p.R}
+			}
+			ch.Holds = c.Op.Holds(prev, Pair{L: l, R: rv})
+		}
+		out = append(out, ch)
+	})
+	return out
+}

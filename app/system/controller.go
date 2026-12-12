@@ -8,6 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"tripwire/app/alert"
 	"tripwire/app/market"
 	"tripwire/platform/twelvedata"
 )
@@ -23,6 +24,7 @@ type Counters struct {
 		Count(ctx context.Context) (int64, error)
 	}
 	Started time.Time
+	Boots   int64 // engine starts recorded in the database, this one included
 }
 
 // Controller serves /health and /stats.
@@ -47,12 +49,14 @@ func (ctl *Controller) stats(c *gin.Context) {
 	used, total, per := ctl.c.Limiter.Stats()
 	alerts, _ := ctl.c.Alerts.Count(ctx)
 	c.JSON(http.StatusOK, gin.H{
-		"engine":      ctl.c.Engine.Snapshot(ctx),
-		"stream":      ctl.c.Stream.Status(),
-		"credits":     gin.H{"used_this_minute": used, "per_minute": per, "used_since_start": total},
-		"daily_rules": ctl.c.Daily.Count(),
-		"news_rules":  ctl.c.News.Count(),
-		"alerts":      alerts,
-		"uptime_s":    int(time.Since(ctl.c.Started).Seconds()),
+		"engine":             ctl.c.Engine.Snapshot(ctx),
+		"stream":             ctl.c.Stream.Status(),
+		"credits":            gin.H{"used_this_minute": used, "per_minute": per, "used_since_start": total},
+		"daily_rules":        ctl.c.Daily.Count(),
+		"news_rules":         ctl.c.News.Count(),
+		"alerts":             alerts,
+		"restarts":           max(ctl.c.Boots-1, 0),
+		"duplicates_blocked": alert.DuplicatesBlocked(),
+		"uptime_s":           int(time.Since(ctl.c.Started).Seconds()),
 	})
 }

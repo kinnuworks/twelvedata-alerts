@@ -121,6 +121,10 @@ func (w *Runner) Count() int {
 	return len(w.rules)
 }
 
+// Fresh is how old a news item may be and still alert when a symbol's news is first read: a
+// new rule hears about the last day's news, never about older items.
+const Fresh = 24 * time.Hour
+
 // Every is how often each symbol is polled, at least: one credit per symbol per poll, and news
 // polling takes at most about a third of the minute's credits however many symbols there are.
 func Every(symbols int) time.Duration {
@@ -194,11 +198,17 @@ func (w *Runner) poll(ctx context.Context, sym string) error {
 		return err
 	}
 	if !base {
+		cutoff := w.now().Add(-Fresh)
 		ids := make([]string, 0, len(items))
 		for _, it := range items {
-			ids = append(ids, it.ID)
+			if it.Time.Before(cutoff) {
+				ids = append(ids, it.ID)
+				seen[it.ID] = true
+			}
 		}
-		return w.repo.Baseline(ctx, sym, ids)
+		if err := w.repo.Baseline(ctx, sym, ids); err != nil {
+			return err
+		}
 	}
 	sort.Slice(items, func(i, j int) bool { return items[i].Time.Before(items[j].Time) })
 	for _, it := range items {

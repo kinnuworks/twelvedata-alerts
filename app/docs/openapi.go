@@ -63,6 +63,18 @@ func Spec() m {
 				"parameters":  []m{userParam, ruleParam, {"name": "days", "in": "query", "schema": m{"type": "integer", "minimum": 1, "default": 30}}},
 				"responses":   m{"200": m{"description": "Firings", "content": m{"application/json": m{"schema": ref("Backtest")}}}, "400": errResp, "404": errResp},
 			}},
+			"/users/{user_id}/rules/{rule_id}/status": m{"get": m{
+				"summary": "The rule's live state: each comparison's current values and whether it holds", "operationId": "ruleStatus",
+				"description": "Per symbol: price, whether the rule is active, its firing count, and every comparison with left_value, right_value and holds. Stream rules read the engine's live candles; daily rules read the latest closed daily candle.",
+				"parameters":  []m{userParam, ruleParam},
+				"responses":   m{"200": m{"description": "Live state"}, "404": errResp},
+			}},
+			"/users/{user_id}/alerts/stream": m{"get": m{
+				"summary": "Server-sent events: each new alert the moment it is stored", "operationId": "streamAlerts",
+				"description": "text/event-stream. Each event is one Alert as JSON (event: alert). Send since (RFC 3339) to replay alerts detected at or after it first. Reconnect with Last-Event-ID or since to resume without gaps.",
+				"parameters":  []m{userParam, {"name": "since", "in": "query", "schema": m{"type": "string", "format": "date-time"}}},
+				"responses":   m{"200": m{"description": "Event stream", "content": m{"text/event-stream": m{}}}},
+			}},
 			"/users/{user_id}/alerts": m{"get": m{
 				"summary": "Alerts detected at or after since, oldest first", "operationId": "listAlerts",
 				"parameters": []m{userParam, {"name": "since", "in": "query", "schema": m{"type": "string", "format": "date-time"}, "description": "RFC 3339; omit for all"}},
@@ -70,10 +82,9 @@ func Spec() m {
 			}},
 			"/eval/ticks": m{"post": m{
 				"summary": "Feed ticks for EVAL: symbols through the same path as the stream", "operationId": "evalTicks",
-				"description": "All or nothing. Ticks for one symbol must be in timestamp order. Responds after every tick is checked and its alerts are saved.",
-				"security":    []m{{"bearer": []string{}}},
+				"description": "Open, no authorization (organiser decision). All or nothing. Ticks for one symbol must be in timestamp order. Responds after every tick is checked and its alerts are saved.",
 				"requestBody": m{"required": true, "content": m{"application/json": m{"schema": ref("Ticks")}}},
-				"responses":   m{"200": m{"description": "Applied", "content": m{"application/json": m{"schema": m{"type": "object", "properties": m{"accepted": m{"type": "integer"}}}}}}, "400": errResp, "401": errResp},
+				"responses":   m{"200": m{"description": "Applied", "content": m{"application/json": m{"schema": m{"type": "object", "properties": m{"accepted": m{"type": "integer"}}}}}}, "400": errResp},
 			}},
 			"/stats":  m{"get": m{"summary": "Engine counters: rules, ticks, latency, credits, stream state", "operationId": "stats", "responses": m{"200": m{"description": "Counters"}}}},
 			"/health": m{"get": m{"summary": "Liveness", "operationId": "health", "responses": m{"200": m{"description": "Up"}}}},

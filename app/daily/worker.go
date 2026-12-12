@@ -249,3 +249,48 @@ func newID() string {
 	}
 	return "a_" + id.String()
 }
+
+// SymbolStatus is a daily rule's state on one symbol, on its latest closed candle.
+type SymbolStatus struct {
+	Symbol string       `json:"symbol"`
+	Date   string       `json:"candle_date,omitempty"`
+	Close  *float64     `json:"price"`
+	Active bool         `json:"active"`
+	Fires  int64        `json:"fires"`
+	Checks []rule.Check `json:"checks"`
+	Error  string       `json:"error,omitempty"`
+}
+
+// Status reports a daily rule's values on each symbol's latest closed candle (cached data, so
+// it usually costs no credits).
+func (w *Runner) Status(ctx context.Context, r *rule.Rule) []SymbolStatus {
+	needs := make([]Need, 0, len(r.Symbols))
+	for _, sym := range r.Symbols {
+		needs = append(needs, Need{Rule: r, Symbol: sym})
+	}
+	w.data.Prefetch(ctx, needs)
+	out := make([]SymbolStatus, 0, len(r.Symbols))
+	for _, sym := range r.Symbols {
+		st := SymbolStatus{Symbol: sym, Checks: []rule.Check{}}
+		env, err := w.data.Latest(ctx, r, sym)
+		if err != nil {
+			st.Error = err.Error()
+			out = append(out, st)
+			continue
+		}
+		saved, err := w.repo.Load(ctx, r.ID, sym)
+		state := r.NewState()
+		if err == nil && saved != nil {
+			s := saved.State
+			state = &s
+			st.Active, st.Fires = s.Active, s.Fires
+		}
+		if env.hasBar {
+			c := env.bar.Close
+			st.Date, st.Close = env.bar.Date, &c
+		}
+		st.Checks = r.Peek(env, state)
+		out = append(out, st)
+	}
+	return out
+}

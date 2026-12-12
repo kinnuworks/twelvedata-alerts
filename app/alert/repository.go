@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"sync/atomic"
 	"time"
 )
 
@@ -18,6 +19,12 @@ type Execer interface {
 	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
 }
 
+// blocked counts firings that were already stored and so were not stored again.
+var blocked atomic.Int64
+
+// DuplicatesBlocked is how many repeated firings Insert has refused since start.
+func DuplicatesBlocked() int64 { return blocked.Load() }
+
 // Insert saves alerts in the caller's transaction. A firing already saved (same rule, symbol and
 // sequence) is skipped, so a firing is stored exactly once whatever happens around it.
 func Insert(ctx context.Context, ex Execer, alerts []Alert) error {
@@ -30,10 +37,14 @@ func Insert(ctx context.Context, ex Execer, alerts []Alert) error {
 		if a.DateOnly {
 			dateOnly = 1
 		}
-		if _, err := ex.ExecContext(ctx, `INSERT OR IGNORE INTO alerts
+		res, err := ex.ExecContext(ctx, `INSERT OR IGNORE INTO alerts
 			(id, user_id, rule_id, symbol, event_key, triggered_at, detected_at, vals) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-			a.ID, a.UserID, a.RuleID, a.Symbol, eventKey(a.Seq, dateOnly), a.TriggeredAt.UnixMicro(), a.DetectedAt.UnixMicro(), string(vals)); err != nil {
+			a.ID, a.UserID, a.RuleID, a.Symbol, eventKey(a.Seq, dateOnly), a.TriggeredAt.UnixMicro(), a.DetectedAt.UnixMicro(), string(vals))
+		if err != nil {
 			return err
+		}
+		if n, err := res.RowsAffected(); err == nil && n == 0 {
+			blocked.Add(1)
 		}
 	}
 	return nil

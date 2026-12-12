@@ -68,6 +68,8 @@ type Service struct {
 	lastEvalSeq int64
 
 	stats Stats
+	lat   []float64 // recent live tick latencies, a ring of latencyWindow
+	latAt int
 	mu    sync.Mutex // guards stats
 	now   func() time.Time
 	// streamDrops counts live ticks dropped because the loop was behind.
@@ -85,6 +87,10 @@ type Stats struct {
 	LastLatencyMS float64 `json:"last_tick_latency_ms"`
 	MaxLatencyMS  float64 `json:"max_tick_latency_ms"`
 	AvgLatencyMS  float64 `json:"avg_tick_latency_ms"`
+	P50LatencyMS  float64 `json:"p50_tick_latency_ms"`
+	P99LatencyMS  float64 `json:"p99_tick_latency_ms"`
+	Restored      int     `json:"eval_ticks_replayed_at_start"`
+	RestoreMS     float64 `json:"restore_ms"`
 	Indicators    int     `json:"indicator_series"`
 	Drops         int64   `json:"stream_ticks_dropped"`
 	Ready         bool    `json:"ready"`
@@ -186,7 +192,7 @@ func (s *Service) restore(ctx context.Context, rules []*rule.Rule) error {
 	s.saved = nil
 	// Replay rebuilt every state; alerts from it are already stored. Reset the counters.
 	s.mu.Lock()
-	s.stats = Stats{}
+	s.stats = Stats{Restored: replayed, RestoreMS: float64(time.Since(start).Microseconds()) / 1000}
 	s.mu.Unlock()
 	s.log.Info("stream engine restored", "rules", len(stream), "eval_ticks_replayed", replayed, "took", time.Since(start).Round(time.Millisecond))
 	return nil
@@ -467,10 +473,19 @@ func (s *Service) apply(t Tick, replay bool) ([]alert.Alert, []StateRow) {
 	return alerts, states
 }
 
+// latencyWindow is how many recent live ticks the percentiles cover.
+const latencyWindow = 4096
+
 func (s *Service) observe(start time.Time, _ int) {
 	ms := float64(s.now().Sub(start).Microseconds()) / 1000
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if len(s.lat) < latencyWindow {
+		s.lat = append(s.lat, ms)
+	} else {
+		s.lat[s.latAt%latencyWindow] = ms
+	}
+	s.latAt++
 	s.stats.LastLatencyMS = ms
 	s.stats.MaxLatencyMS = math.Max(s.stats.MaxLatencyMS, ms)
 	if s.stats.AvgLatencyMS == 0 {
@@ -579,7 +594,13 @@ func (s *Service) Snapshot(ctx context.Context) Stats {
 	_ = s.do(ctx, func() error {
 		s.mu.Lock()
 		st = s.stats
+		lat := append([]float64(nil), s.lat...)
 		s.mu.Unlock()
+		if len(lat) > 0 {
+			sort.Float64s(lat)
+			st.P50LatencyMS = lat[len(lat)/2]
+			st.P99LatencyMS = lat[len(lat)*99/100]
+		}
 		st.Rules = len(s.rules)
 		st.Symbols = len(s.bySymbol)
 		for k := range s.bySymbol {
@@ -608,3 +629,41 @@ var ErrNotReady = errors.New("engine is restoring")
 
 // SetSubscriber sets who is told which live symbols to stream (before Run).
 func (s *Service) SetSubscriber(sub Subscriber) { s.sub = sub }
+
+// SymbolStatus is a stream rule's live state on one symbol.
+type SymbolStatus struct {
+	Symbol   string       `json:"symbol"`
+	Price    *float64     `json:"price"`
+	LastTick *time.Time   `json:"last_tick"`
+	Warming  bool         `json:"warming"`
+	Active   bool         `json:"active"`
+	Fires    int64        `json:"fires"`
+	Checks   []rule.Check `json:"checks"`
+}
+
+// Status reports a stream rule's live values on each symbol, read on the engine loop.
+func (s *Service) Status(ctx context.Context, r *rule.Rule) ([]SymbolStatus, error) {
+	var out []SymbolStatus
+	err := s.do(ctx, func() error {
+		for _, sym := range r.Symbols {
+			k := key(sym)
+			st := SymbolStatus{Symbol: sym, Checks: []rule.Check{}}
+			sy := s.symbols[k]
+			state := s.states[stateKey(r.ID, k)]
+			if state != nil {
+				st.Active, st.Fires = state.Active, state.Fires
+			}
+			if sy != nil {
+				if sy.has {
+					p, at := sy.price, sy.last
+					st.Price, st.LastTick = &p, &at
+				}
+				st.Warming = sy.warming(r)
+				st.Checks = r.Peek(env{sy}, state)
+			}
+			out = append(out, st)
+		}
+		return nil
+	})
+	return out, err
+}

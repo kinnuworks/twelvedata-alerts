@@ -17,6 +17,7 @@ import (
 	"tripwire/app/daily"
 	"tripwire/app/docs"
 	"tripwire/app/eval"
+	"tripwire/app/inspect"
 	"tripwire/app/market"
 	"tripwire/app/news"
 	"tripwire/app/rule"
@@ -60,6 +61,10 @@ func serve(parent context.Context, cfg config.Config) error {
 		return err
 	}
 	defer func() { _ = database.Close() }()
+	boots, err := db.Boot(ctx, database)
+	if err != nil {
+		return err
+	}
 
 	limiter := twelvedata.NewLimiter(cfg.CreditsPerMinute)
 	client := twelvedata.NewClient(cfg.RESTBase, cfg.APIKey, limiter, log)
@@ -93,8 +98,9 @@ func serve(parent context.Context, cfg config.Config) error {
 	alert.NewController(alert.NewService(alertRepo)).Register(router)
 	daily.NewController(daily.NewService(data), rules).Register(router)
 	eval.NewController(engine, cfg.EvalToken).Register(router)
+	inspect.NewController(rules, engine, runner).Register(router)
 	docs.Controller{}.Register(router)
-	system.NewController(system.Counters{Engine: engine, Stream: stream, Limiter: limiter, Daily: runner, News: newsRunner, Alerts: alertRepo, Started: started}).Register(router)
+	system.NewController(system.Counters{Engine: engine, Stream: stream, Limiter: limiter, Daily: runner, News: newsRunner, Alerts: alertRepo, Started: started, Boots: boots}).Register(router)
 	web.Register(router)
 
 	srv := &http.Server{Addr: cfg.Addr, Handler: router, ReadHeaderTimeout: 10 * time.Second}

@@ -1,6 +1,9 @@
 package alert
 
 import (
+	"encoding/json"
+	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 	"time"
@@ -19,6 +22,76 @@ func NewController(svc *Service) *Controller { return &Controller{svc: svc} }
 // Register adds the routes.
 func (ctl *Controller) Register(r gin.IRouter) {
 	r.GET("/users/:user_id/alerts", ctl.list)
+	r.GET("/users/:user_id/alerts/stream", ctl.stream)
+}
+
+// StreamEvery is how often the alert stream looks for new alerts.
+const StreamEvery = 100 * time.Millisecond
+
+// stream sends each new alert as a server-sent event the moment it is stored: the same rows as
+// GET /alerts, so a client that reconnects with since (or Last-Event-ID) misses nothing.
+func (ctl *Controller) stream(c *gin.Context) {
+	ctx := c.Request.Context()
+	user := c.Param("user_id")
+	cursor := time.Now().UTC()
+	if s := c.Query("since"); s != "" {
+		t, err := httpx.ParseTime(s)
+		if err != nil {
+			httpx.Error(c, http.StatusBadRequest, "since: "+err.Error())
+			return
+		}
+		cursor = t
+	} else if id := c.GetHeader("Last-Event-ID"); id != "" {
+		if t, err := httpx.ParseTime(id); err == nil {
+			cursor = t
+		}
+	}
+	c.Header("Content-Type", "text/event-stream")
+	c.Header("Cache-Control", "no-cache")
+	c.Header("X-Accel-Buffering", "no")
+	c.Status(http.StatusOK)
+	sent := map[string]bool{} // alerts already sent at the cursor's instant
+	tick := time.NewTicker(StreamEvery)
+	defer tick.Stop()
+	keepAlive := time.NewTicker(15 * time.Second)
+	defer keepAlive.Stop()
+	_, _ = io.WriteString(c.Writer, ": connected\n\n")
+	c.Writer.Flush()
+	for {
+		alerts, err := ctl.svc.List(ctx, user, cursor, 500)
+		if err != nil {
+			return
+		}
+		for _, a := range alerts {
+			if sent[a.ID] {
+				continue
+			}
+			if a.DetectedAt.After(cursor) {
+				cursor, sent = a.DetectedAt, map[string]bool{}
+			}
+			sent[a.ID] = true
+			b, err := json.Marshal(a)
+			if err != nil {
+				continue
+			}
+			if _, err := fmt.Fprintf(c.Writer, "id: %s\nevent: alert\ndata: %s\n\n", a.DetectedAt.Format(time.RFC3339Nano), b); err != nil {
+				return
+			}
+		}
+		if len(alerts) > 0 {
+			c.Writer.Flush()
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-keepAlive.C:
+			if _, err := io.WriteString(c.Writer, ": keep-alive\n\n"); err != nil {
+				return
+			}
+			c.Writer.Flush()
+		case <-tick.C:
+		}
+	}
 }
 
 func (ctl *Controller) list(c *gin.Context) {

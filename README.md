@@ -86,7 +86,9 @@ The daily runner works out when each symbol's next candle can close (midnight UT
 }
 ```
 
-A news rule is `{"left": {"news": {}}, "op": "gt", "right": {"value": 0}}`, optionally `{"news": {"contains": "dividend"}}`. Multi-output indicators take `"output"`: `macd_signal`, `macd_hist`, `upper_band`, `lower_band`.
+A news rule is `{"left": {"news": {}}, "op": "gt", "right": {"value": 0}}`, optionally `{"news": {"contains": "dividend"}}`. News comes from Twelve Data's `/press_releases` for the symbol. When a rule starts, items from the last 24 hours count as fresh and alert once; older items never do; after that, every new item alerts once (stored under the item's id, so a restart can't repeat it).
+
+`GET /users/{user_id}/rules/{rule_id}/status` shows how close a rule is to firing: per symbol, the price, every comparison with its current left and right values and whether it holds. `GET /users/{user_id}/alerts/stream` pushes each alert as a server-sent event the moment it is stored. Multi-output indicators take `"output"`: `macd_signal`, `macd_hist`, `upper_band`, `lower_band`.
 
 ## Code
 
