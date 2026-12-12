@@ -8,6 +8,13 @@ An alert engine for Twelve Data. Traders and AI agents describe market events as
 
 **Try it in 30 seconds:** open the live URL. It opens on the trader `demo-desk`, whose rules (BTC and ETH momentum on 1-minute candles, a crypto MACD flip, a EUR/USD band break, oversold big tech on daily candles, earnings beats, fresh news) are watching the market now; their alerts appear as they fire, and each rule card shows how close its condition is.
 
+**Proof, run by the organiser's own eval script:** Levels 1 and 2 pass on the live engine, 25 of 25 points ([`live-evals` runs on GitHub Actions](https://github.com/kinnuworks/twelvedata-alerts/actions/workflows/live-evals.yml), each naming the commit that `/health` reports), and the restart check R01 to R03 passed 15 of 15 after a real redeploy. Every level's proof is under [Levels](#levels).
+
+**The three answers the task asks the README for:**
+- *Finding rules for a tick:* a map from symbol to the rules that watch it, so a tick touches only its own symbol's rules; a symbol with 10,000 rules takes 0.53 ms a tick. [More](#how-rules-are-found-for-a-tick)
+- *No duplicate alerts:* each alert is stored under the unique key (rule, symbol, firing number) in the same SQLite transaction as the rule's state, and after `kill -9` the engine resumes from that state. [More](#how-duplicate-alerts-are-prevented)
+- *Credits:* one limiter at 610 a minute that follows the server's own count, daily data in batches of up to 120 symbols per call, and a `429` waits for the next minute. [More](#how-credits-are-spent)
+
 ## Run it
 
 ```bash
