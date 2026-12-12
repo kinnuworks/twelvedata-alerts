@@ -1,13 +1,17 @@
 package cmd
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"time"
 
 	"github.com/spf13/cobra"
+
+	"tripwire/app/rule"
 )
 
 // demoRules are a showcase trader's rules: crypto streams that fire within minutes at any hour,
@@ -73,4 +77,35 @@ func seedDemo(w io.Writer, base, user string) error {
 	}
 	_, _ = fmt.Fprintf(w, "open %s/ and pick trader %q\n", base, user)
 	return nil
+}
+
+// keepDemo puts back any of the showcase trader's rules that are missing, now and every 10
+// minutes: the API is public, so anyone can delete them, and judges are pointed at this trader.
+func keepDemo(ctx context.Context, log *slog.Logger, rules *rule.Service, user string) {
+	t := time.NewTicker(10 * time.Minute)
+	defer t.Stop()
+	for {
+		have, err := rules.List(ctx, user)
+		if err == nil {
+			exists := map[string]bool{}
+			for _, r := range have {
+				exists[r.Name] = true
+			}
+			for _, d := range demoRules {
+				name := d["name"].(string)
+				if exists[name] {
+					continue
+				}
+				spec := rule.Spec{Name: name, Symbols: d["symbols"].([]string), Condition: d["condition"].(json.RawMessage)}
+				if _, err := rules.Create(ctx, user, spec); err != nil {
+					log.Warn("demo rule", "name", name, "err", err)
+				}
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
 }

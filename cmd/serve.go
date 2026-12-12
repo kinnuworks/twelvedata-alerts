@@ -86,6 +86,16 @@ func serve(parent context.Context, cfg config.Config) error {
 	}
 	runner.Load(stored)
 	newsRunner.Load(stored)
+	if user := os.Getenv("DEMO_USER"); user != "" {
+		go func() {
+			select { // once the engine is up
+			case <-ctx.Done():
+				return
+			case <-time.After(20 * time.Second):
+			}
+			keepDemo(ctx, log, rules, user)
+		}()
+	}
 
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.New()

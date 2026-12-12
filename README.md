@@ -4,7 +4,7 @@ An alert engine for Twelve Data. Traders and AI agents describe market events as
 
 **Live:** https://tripwire-alerts-production.up.railway.app (UI at `/`, API description at [`/openapi.json`](https://tripwire-alerts-production.up.railway.app/openapi.json), counters at [`/stats`](https://tripwire-alerts-production.up.railway.app/stats))
 
-**Try it in 30 seconds:** open the live URL and pick the trader `demo-desk`. Its rules (BTC and ETH momentum on 1-minute candles, a crypto MACD flip, a EUR/USD band break, oversold big tech on daily candles, earnings beats, fresh news) are watching the market now, and their alerts appear as they fire. `go run . demo --url <engine>` gives any engine the same trader.
+**Try it in 30 seconds:** open the live URL and pick the trader `demo-desk`. Its rules (BTC and ETH momentum on 1-minute candles, a crypto MACD flip, a EUR/USD band break, oversold big tech on daily candles, earnings beats, fresh news) are watching the market now, and their alerts appear as they fire. `go run . demo --url <engine>` gives any engine the same trader, and with `DEMO_USER=demo-desk` set the engine puts back any of its rules that someone deleted, every 10 minutes (the API is public, as the organisers decided).
 
 ## Run it
 
