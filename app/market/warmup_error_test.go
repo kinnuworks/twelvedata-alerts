@@ -42,10 +42,12 @@ func TestWarmUpBacksOffOnRejectedSymbols(t *testing.T) {
 			h := startWith(t, filepath.Join(t.TempDir(), "w.db"), hist)
 			defer h.stop()
 			h.rule("u", `{"left":{"indicator":{"name":"rsi","interval":"1min","time_period":14}},"op":"gt","right":{"value":50}}`, "NOPE/XYZ")
-			time.Sleep(300 * time.Millisecond)
+			// Backoff 20, 40, 80, 160 ms puts calls at 0, 20, 60, 140 and 300 ms: look at 220 ms,
+			// well clear of the fifth.
+			time.Sleep(220 * time.Millisecond)
 			n := hist.calls.Load()
 			if n > c.atMost || n < c.atLeast {
-				t.Fatalf("%d warm-up calls in 300 ms, want %d to %d", n, c.atLeast, c.atMost)
+				t.Fatalf("%d warm-up calls in 220 ms, want %d to %d", n, c.atLeast, c.atMost)
 			}
 		})
 	}
