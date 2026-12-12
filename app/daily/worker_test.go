@@ -37,7 +37,9 @@ func TestNewRulesAreFetchedInBatches(t *testing.T) {
 	data := NewData(twelvedata.NewClient(srv.URL, "test", twelvedata.NewLimiter(610), log))
 	data.now = func() time.Time { return time.Date(2026, 12, 12, 10, 0, 0, 0, time.UTC) }
 	w := NewRunner(log, data, NewRepository(d))
-	go w.Run(ctx, 4)
+	stopped := make(chan struct{})
+	go func() { w.Run(ctx, 4); close(stopped) }()
+	defer func() { cancel(); <-stopped }() // before KickDelay is put back: Run reads it
 	syms := []string{"AAPL", "MSFT", "SPY", "BTC/USD", "ETH/USD", "EUR/USD", "GBP/USD"}
 	for i, s := range syms {
 		r, err := rule.Compile(rule.Spec{Symbols: []string{s}, Condition: json.RawMessage(`{"left":{"indicator":{"name":"rsi","interval":"1day","time_period":14}},"op":"lt","right":{"value":30}}`)})
