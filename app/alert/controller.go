@@ -29,8 +29,9 @@ func (ctl *Controller) Register(r gin.IRouter) {
 // StreamEvery is how often the alert stream looks for new alerts; MaxStreams caps open streams,
 // since each one reads the database on that beat.
 const (
-	StreamEvery = 250 * time.Millisecond
-	MaxStreams  = 256
+	StreamEvery    = 250 * time.Millisecond
+	StreamLookback = 5 * time.Second
+	MaxStreams     = 256
 )
 
 var open atomic.Int64
@@ -63,7 +64,11 @@ func (ctl *Controller) stream(c *gin.Context) {
 	c.Header("Cache-Control", "no-cache")
 	c.Header("X-Accel-Buffering", "no")
 	c.Status(http.StatusOK)
-	sent := map[string]bool{} // alerts already sent at the cursor's instant
+	// Alerts are stamped when detected and stored a moment later, by more than one writer, so an
+	// alert can land with a stamp just before one already sent. Each read looks back a few
+	// seconds and skips what was sent.
+	from := cursor
+	sent := map[string]time.Time{}
 	tick := time.NewTicker(StreamEvery)
 	defer tick.Stop()
 	keepAlive := time.NewTicker(15 * time.Second)
@@ -71,18 +76,18 @@ func (ctl *Controller) stream(c *gin.Context) {
 	_, _ = io.WriteString(c.Writer, ": connected\n\n")
 	c.Writer.Flush()
 	for {
-		alerts, err := ctl.svc.List(ctx, user, cursor, 500)
+		alerts, err := ctl.svc.List(ctx, user, cursor.Add(-StreamLookback), 2000)
 		if err != nil {
 			return
 		}
 		for _, a := range alerts {
-			if sent[a.ID] {
+			if _, ok := sent[a.ID]; ok || a.DetectedAt.Before(from) {
 				continue
 			}
 			if a.DetectedAt.After(cursor) {
-				cursor, sent = a.DetectedAt, map[string]bool{}
+				cursor = a.DetectedAt
 			}
-			sent[a.ID] = true
+			sent[a.ID] = a.DetectedAt
 			b, err := json.Marshal(a)
 			if err != nil {
 				continue
@@ -93,6 +98,11 @@ func (ctl *Controller) stream(c *gin.Context) {
 		}
 		if len(alerts) > 0 {
 			c.Writer.Flush()
+		}
+		for id, at := range sent {
+			if at.Before(cursor.Add(-2 * StreamLookback)) {
+				delete(sent, id)
+			}
 		}
 		select {
 		case <-ctx.Done():
