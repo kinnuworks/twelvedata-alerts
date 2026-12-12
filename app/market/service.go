@@ -64,6 +64,7 @@ type Service struct {
 	bySymbol    map[string]map[string]*rule.Rule
 	symbols     map[string]*symbol
 	states      map[string]*rule.State
+	watching    map[string][]watch // symbol -> its rules in id order, with their state; rebuilt after a change
 	saved       map[string]rule.State
 	lastEvalSeq int64
 
@@ -101,7 +102,7 @@ func NewService(log *slog.Logger, repo *Repository, history History, sub Subscri
 	return &Service{
 		log: log, repo: repo, history: history, sub: sub,
 		jobs: make(chan func(), 1024), ticks: make(chan Tick, 1<<16), ready: make(chan struct{}),
-		rules: map[string]*rule.Rule{}, bySymbol: map[string]map[string]*rule.Rule{},
+		rules: map[string]*rule.Rule{}, bySymbol: map[string]map[string]*rule.Rule{}, watching: map[string][]watch{},
 		symbols: map[string]*symbol{}, states: map[string]*rule.State{}, now: time.Now,
 	}
 }
@@ -233,6 +234,7 @@ func (s *Service) register(r *rule.Rule) {
 			st.Active, st.Fires = saved.Active, saved.Fires
 		}
 		s.states[stateKey(r.ID, k)] = st
+		delete(s.watching, k)
 		for _, ind := range r.Indicators() {
 			s.addIndicator(sy, ind)
 		}
@@ -249,6 +251,7 @@ func (s *Service) unregister(id string) {
 		k := key(sym)
 		delete(s.bySymbol[k], id)
 		delete(s.states, stateKey(id, k))
+		delete(s.watching, k)
 		sy := s.symbols[k]
 		if sy == nil {
 			continue
@@ -470,17 +473,12 @@ func (s *Service) apply(t Tick, replay bool) ([]alert.Alert, []StateRow) {
 	}
 	var alerts []alert.Alert
 	var states []StateRow
-	ids := make([]string, 0, len(rules))
-	for id := range rules {
-		ids = append(ids, id)
-	}
-	sort.Strings(ids) // a fixed order keeps replays identical
-	for _, id := range ids {
-		r := rules[id]
+	ws := s.watchers(k, rules)
+	for _, w := range ws {
+		id, r, st := w.id, w.r, w.st
 		if sy.warming(r) {
 			continue
 		}
-		st := s.states[stateKey(id, k)]
 		was := st.Active
 		fired, vals := r.Step(e, st)
 		if !sy.eval && (fired || st.Active != was) {
@@ -495,7 +493,7 @@ func (s *Service) apply(t Tick, replay bool) ([]alert.Alert, []StateRow) {
 	}
 	s.mu.Lock()
 	s.stats.Ticks++
-	s.stats.Evaluations += int64(len(ids))
+	s.stats.Evaluations += int64(len(ws))
 	s.stats.Alerts += int64(len(alerts))
 	s.mu.Unlock()
 	if replay {
@@ -704,4 +702,26 @@ func (s *Service) Status(ctx context.Context, r *rule.Rule) ([]SymbolStatus, err
 		return nil
 	})
 	return out, err
+}
+
+// watch is one rule on one symbol, with its state, in the order ticks check them.
+type watch struct {
+	id string
+	r  *rule.Rule
+	st *rule.State
+}
+
+// watchers returns symbol k's rules in id order (a fixed order keeps replays identical). The list
+// is built once after rules change, so a tick neither sorts nor looks up state keys.
+func (s *Service) watchers(k string, rules map[string]*rule.Rule) []watch {
+	if ws, ok := s.watching[k]; ok {
+		return ws
+	}
+	ws := make([]watch, 0, len(rules))
+	for id, r := range rules {
+		ws = append(ws, watch{id: id, r: r, st: s.states[stateKey(id, k)]})
+	}
+	sort.Slice(ws, func(i, j int) bool { return ws[i].id < ws[j].id })
+	s.watching[k] = ws
+	return ws
 }

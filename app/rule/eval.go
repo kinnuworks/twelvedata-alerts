@@ -12,9 +12,8 @@ type State struct {
 
 // Prev is one comparison's values at the previous evaluation; OK is false when there was none.
 type Prev struct {
-	L  float64 `json:"l"`
-	R  float64 `json:"r"`
-	OK bool    `json:"ok"`
+	Pair
+	OK bool `json:"ok"`
 }
 
 // NewState returns the state of a rule that hasn't been evaluated yet: inactive, no history.
@@ -56,12 +55,14 @@ func eval(n *Node, env Env, st *State) bool {
 			st.Prev[c.ID] = Prev{}
 			return false
 		}
+		cur := Pair{L: l, R: rv}
 		var prev *Pair
-		if p := st.Prev[c.ID]; p.OK {
-			prev = &Pair{L: p.L, R: p.R}
+		if st.Prev[c.ID].OK {
+			prev = &st.Prev[c.ID].Pair // points into the state: no allocation per tick
 		}
-		st.Prev[c.ID] = Prev{L: l, R: rv, OK: true}
-		return c.Op.Holds(prev, Pair{L: l, R: rv})
+		holds := c.Op.Holds(prev, cur)
+		st.Prev[c.ID] = Prev{Pair: cur, OK: true}
+		return holds
 	case n.All != nil:
 		res := true
 		for _, k := range n.All {
@@ -108,8 +109,8 @@ func (r *Rule) Peek(env Env, st *State) []Check {
 		if okL && okR {
 			var prev *Pair
 			if st != nil && c.ID < len(st.Prev) && st.Prev[c.ID].OK {
-				p := st.Prev[c.ID]
-				prev = &Pair{L: p.L, R: p.R}
+				p := st.Prev[c.ID].Pair
+				prev = &p
 			}
 			ch.Holds = c.Op.Holds(prev, Pair{L: l, R: rv})
 		}

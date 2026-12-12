@@ -10,7 +10,10 @@ type Operator interface {
 }
 
 // Pair is the value of both sides at one evaluation.
-type Pair struct{ L, R float64 }
+type Pair struct {
+	L float64 `json:"l"`
+	R float64 `json:"r"`
+}
 
 var operators = map[string]Operator{}
 
