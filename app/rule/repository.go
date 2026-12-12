@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"strings"
 	"time"
 )
 
@@ -42,7 +44,7 @@ func (r *Repository) Delete(ctx context.Context, userID, id string) error {
 
 // Get returns one of a user's rules.
 func (r *Repository) Get(ctx context.Context, userID, id string) (*Rule, error) {
-	rules, err := r.query(ctx, `WHERE id = ? AND user_id = ?`, id, userID)
+	rules, err := loaded(r.query(ctx, `WHERE id = ? AND user_id = ?`, id, userID))
 	if err != nil {
 		return nil, err
 	}
@@ -54,10 +56,30 @@ func (r *Repository) Get(ctx context.Context, userID, id string) (*Rule, error) 
 
 // List returns a user's rules, oldest first.
 func (r *Repository) List(ctx context.Context, userID string) ([]*Rule, error) {
-	return r.query(ctx, `WHERE user_id = ? ORDER BY created_at, id`, userID)
+	return loaded(r.query(ctx, `WHERE user_id = ? ORDER BY created_at, id`, userID))
 }
 
-// All returns every rule, oldest first.
+// SkippedError names stored rules that today's validation rejects (it got stricter after they
+// were saved). They stay in the database; every other rule loads.
+type SkippedError struct {
+	IDs   []string
+	First error
+}
+
+func (e *SkippedError) Error() string {
+	return fmt.Sprintf("%d stored rules no longer compile and were not loaded (%s): %v", len(e.IDs), strings.Join(e.IDs, ", "), e.First)
+}
+
+// loaded drops a SkippedError: a rule that doesn't compile can't be listed or evaluated.
+func loaded(rules []*Rule, err error) ([]*Rule, error) {
+	var skipped *SkippedError
+	if errors.As(err, &skipped) {
+		return rules, nil
+	}
+	return rules, err
+}
+
+// All returns every rule, oldest first, and a SkippedError if some stored rules no longer compile.
 func (r *Repository) All(ctx context.Context) ([]*Rule, error) {
 	return r.query(ctx, `ORDER BY created_at, id`)
 }
@@ -69,6 +91,7 @@ func (r *Repository) query(ctx context.Context, where string, args ...any) ([]*R
 	}
 	defer func() { _ = rows.Close() }()
 	out := []*Rule{}
+	var skipped *SkippedError
 	for rows.Next() {
 		x := &Rule{}
 		var syms, cond, mode string
@@ -81,11 +104,21 @@ func (r *Repository) query(ctx context.Context, where string, args ...any) ([]*R
 		}
 		x.Condition, x.Mode, x.CreatedAt = json.RawMessage(cond), Mode(mode), time.UnixMicro(created).UTC()
 		if err := x.Restore(); err != nil {
-			return nil, err
+			if skipped == nil {
+				skipped = &SkippedError{First: err}
+			}
+			skipped.IDs = append(skipped.IDs, x.ID)
+			continue
 		}
 		out = append(out, x)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if skipped != nil {
+		return out, skipped
+	}
+	return out, nil
 }
 
 // Count returns how many rules a user has.

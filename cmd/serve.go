@@ -81,7 +81,10 @@ func serve(parent context.Context, cfg config.Config) error {
 	alertRepo := alert.NewRepository(database)
 
 	stored, err := rules.All(ctx)
-	if err != nil {
+	var skipped *rule.SkippedError
+	if errors.As(err, &skipped) {
+		log.Warn("stored rules not loaded", "ids", skipped.IDs, "err", skipped.First)
+	} else if err != nil {
 		return err
 	}
 	runner.Load(stored)
