@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"math"
 	"strconv"
+	"strings"
 )
 
 // Value is a constant: {"value": 1.085}.
@@ -16,9 +17,12 @@ func (v Value) Resolve(Env) (float64, bool) { return v.V, true }
 func init() {
 	RegisterOperand("value", func(raw json.RawMessage, path string) (Operand, error) {
 		var f float64
-		if err := json.Unmarshal(raw, &f); err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
+		if isNull(raw) || json.Unmarshal(raw, &f) != nil || math.IsNaN(f) || math.IsInf(f, 0) {
 			return nil, errAt(path, "must be a finite number, for example 1.085")
 		}
 		return Value{f}, nil
 	})
 }
+
+// isNull reports whether raw is JSON null, which would otherwise decode silently as zero.
+func isNull(raw json.RawMessage) bool { return strings.TrimSpace(string(raw)) == "null" }

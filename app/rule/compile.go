@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -29,7 +30,7 @@ func Compile(spec Spec) (*Rule, error) {
 	symbols := make([]string, 0, len(spec.Symbols))
 	for i, s := range spec.Symbols {
 		s = strings.TrimSpace(s)
-		if s == "" || len(s) > 64 || strings.ContainsAny(s, " ,\t\n") {
+		if s == "" || len(s) > 64 || strings.IndexFunc(s, badSymbolRune) >= 0 {
 			return nil, errAt(fmt.Sprintf("symbols[%d]", i), "must be a symbol such as AAPL, EUR/USD or BTC/USD")
 		}
 		// Symbols keep the case they were written in; duplicates differ only in case.
@@ -98,3 +99,6 @@ func (r *Rule) compile() error {
 
 // Restore recompiles a rule loaded from storage.
 func (r *Rule) Restore() error { return r.compile() }
+
+// badSymbolRune is a character no symbol has: spaces, commas, and control characters.
+func badSymbolRune(r rune) bool { return r == ',' || unicode.IsSpace(r) || unicode.IsControl(r) }

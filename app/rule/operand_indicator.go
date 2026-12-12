@@ -3,6 +3,7 @@ package rule
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"regexp"
 	"sort"
 	"strconv"
@@ -74,7 +75,16 @@ func (i Indicator) QueryParams() map[string]string {
 	return out
 }
 
-var paramNameRe = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
+var (
+	paramNameRe = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
+	// paramTextRe is what a text parameter may hold: the API's words, such as close or SMA.
+	paramTextRe = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,32}$`)
+)
+
+// numericParam reports whether the API wants a number for parameter k (periods and deviations).
+func numericParam(k string) bool {
+	return strings.HasSuffix(k, "period") || k == "sd" || k == "multiplier" || k == "acceleration" || k == "maximum"
+}
 
 func init() {
 	RegisterOperand("indicator", parseIndicator)
@@ -115,9 +125,20 @@ func parseIndicator(raw json.RawMessage, path string) (Operand, error) {
 		var f float64
 		var s string
 		switch {
+		case isNull(obj[k]):
+			return nil, errAt(path+"."+k, "must be a number or a string, not null; leave it out to use the default")
 		case json.Unmarshal(obj[k], &f) == nil:
+			if math.IsNaN(f) || math.IsInf(f, 0) {
+				return nil, errAt(path+"."+k, "must be a finite number")
+			}
 			ind.Numbers[k] = f
 		case json.Unmarshal(obj[k], &s) == nil:
+			if numericParam(k) {
+				return nil, errAt(path+"."+k, "must be a number")
+			}
+			if !paramTextRe.MatchString(s) {
+				return nil, errAt(path+"."+k, "must be a short word such as close or SMA (letters, digits, _ . -)")
+			}
 			ind.Strings[k] = s
 		default:
 			return nil, errAt(path+"."+k, "must be a number or a string")
