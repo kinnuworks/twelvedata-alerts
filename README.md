@@ -63,6 +63,14 @@ Daily rules (any `1day` indicator or `field`) run on closed daily candles instea
 - `EVAL:` symbols are rebuilt exactly. Every accepted eval batch is stored with its alerts in one transaction, and on start the engine replays the stored ticks through the same code path. Each rule sees only the ticks that arrived after it was created, so candles, indicators, crossings and firing numbers come back exactly as they were. The replay stores nothing new.
 - The HTTP server listens before the replay starts, and the WebSocket reconnects with backoff (1 to 8 s) and resubscribes, well within 30 s.
 
+## Stream timing
+
+- `price` is checked on every tick; indicators on closed candles. A candle closes when the first tick of the next interval arrives. An interval with no ticks makes no candle, as the API has no candle for a period without trades.
+- A crossing on an indicator is true only on the tick that closes the candle where it crossed; on the next ticks it's false, also inside an `all` with a price condition.
+- The WebSocket stamps a price with its minute. The engine takes the moment it reads the event from the socket as the price's moment: that is `triggered_at`, and latency (`/stats`) is measured from it to `detected_at`, queue included. An `EVAL:` tick's moment is its own timestamp.
+- An event stamped with an older minute corrects the close of the candle that closed last: its indicators redo that candle from their state before it, the current price stays the latest, and nothing fires, since that candle's closing tick has passed. `/stats` counts them as `candle_corrections`.
+- Live symbols warm their indicators up from `/time_series` before their rules are checked. `EVAL:` symbols have no history, so until an indicator has enough candles every comparison with it is false.
+
 ## How credits are spent
 
 All REST calls go through one client and one limiter at 610 credits per wall-clock minute, which is how Twelve Data counts them. Every response carries `api-credits-used`; the limiter takes the server's count when it is higher than its own, so other clients on the same key can't push it over. Background work leaves 60 credits a minute free for backtests a trader is waiting on. On `429` the limiter marks the minute spent and every caller waits for the next minute. Nothing retries at once.
@@ -106,7 +114,7 @@ The daily runner works out when each symbol's next candle can close (midnight UT
 }
 ```
 
-A news rule is `{"left": {"news": {}}, "op": "gt", "right": {"value": 0}}`, optionally `{"news": {"contains": "dividend"}}`. News comes from Twelve Data's `/press_releases` for the symbol. When a rule starts, items from the last 24 hours count as fresh and alert once; older items never do; after that, every new item alerts once (stored under the item's id, so a restart can't repeat it).
+A news rule is `{"left": {"news": {}}, "op": "gt", "right": {"value": 0}}`, optionally `{"news": {"contains": "dividend"}}`. News comes from Twelve Data's `/press_releases` for the symbol. Freshness is per rule: when a rule starts, items from the last 24 hours alert once and older items never do, even if other rules on the symbol handled them already; after that, every new item alerts once per rule (each rule's handled items are stored with its alerts in one transaction, so a restart can't repeat them).
 
 `GET /users/{user_id}/rules/{rule_id}/status` shows how close a rule is to firing: per symbol, the price, every comparison with its current left and right values and whether it holds. `GET /users/{user_id}/alerts/stream` pushes each alert as a server-sent event the moment it is stored. Multi-output indicators take `"output"`: `macd_signal`, `macd_hist`, `upper_band`, `lower_band`.
 
