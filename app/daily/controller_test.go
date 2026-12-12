@@ -368,3 +368,55 @@ func TestBacktestReportsSymbolsItCouldNotLoad(t *testing.T) {
 		t.Fatalf("errors %s, want one for NOPE", out["errors"])
 	}
 }
+
+// A rule can be backtested before it is saved: POST /users/{user_id}/backtest takes the same
+// body as creating a rule, answers like the saved rule's backtest, and saves nothing.
+func TestBacktestBeforeSaving(t *testing.T) {
+	snap := readJSON[snapshotFile](t, "../../evals/public_candles.json")
+	cases := readJSON[struct {
+		Daily []publicCase `json:"daily"`
+	}](t, "../../evals/public_cases.json")
+	td := newTwelveData(t, snap)
+	router := newRouter(t, td)
+
+	for _, c := range cases.Daily {
+		t.Run(c.ID, func(t *testing.T) {
+			code, out := call(t, router, http.MethodPost, fmt.Sprintf("/users/draft-user/backtest?days=%d", c.Days), string(c.Rule))
+			if code != http.StatusOK {
+				t.Fatalf("status %d (%s)", code, out["error"])
+			}
+			var got []backtested
+			if err := json.Unmarshal(out["alerts"], &got); err != nil || got == nil {
+				t.Fatalf(`"alerts" must be an array, got %s`, out["alerts"])
+			}
+			var have, want []string
+			for _, a := range got {
+				have = append(have, a.Symbol+" "+a.TriggeredAt)
+			}
+			for _, e := range c.Expected {
+				want = append(want, e.Symbol+" "+e.Date)
+			}
+			sort.Strings(have)
+			sort.Strings(want)
+			if !reflect.DeepEqual(have, want) {
+				t.Fatalf("got %v\nwant %v", have, want)
+			}
+		})
+	}
+	if code, out := call(t, router, http.MethodGet, "/users/draft-user/rules", ""); code != http.StatusOK || string(out["rules"]) != "[]" {
+		t.Fatalf("backtesting saved something: %d %s", code, out["rules"])
+	}
+
+	for _, c := range []struct{ name, body, prefix string }{
+		{"bad condition", `{"symbols":["AAPL"],"condition":{"left":{"indicator":{"name":"rsi","interval":"1day","time_period":0}},"op":"lt","right":{"value":30}}}`, "condition.left.indicator.time_period: "},
+		{"intraday", `{"symbols":["EUR/USD"],"condition":{"left":{"indicator":{"name":"rsi","interval":"5min","time_period":14}},"op":"lt","right":{"value":30}}}`, ""},
+		{"not JSON", `{"symbols":`, "body: "},
+	} {
+		code, out := call(t, router, http.MethodPost, "/users/draft-user/backtest", c.body)
+		var msg string
+		_ = json.Unmarshal(out["error"], &msg)
+		if code != http.StatusBadRequest || !strings.HasPrefix(msg, c.prefix) {
+			t.Errorf("%s: %d %q, want 400 starting %q", c.name, code, msg, c.prefix)
+		}
+	}
+}
