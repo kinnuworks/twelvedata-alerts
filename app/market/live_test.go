@@ -174,3 +174,58 @@ func TestWarmUpWaitsForTheLatestClosedCandle(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 }
+
+// settlingHistory answers as the API does in the first ~40 s after a 5-minute candle closes: the
+// candle is already listed, but its close is the minute before's. Later answers carry the real close.
+type settlingHistory struct {
+	calls  atomic.Int32
+	closes []Close
+	stale  float64
+}
+
+func (s *settlingHistory) Closes(context.Context, string, string) ([]Close, error) {
+	out := append([]Close(nil), s.closes...)
+	if s.calls.Add(1) == 1 {
+		out[len(out)-1].Value = s.stale
+	}
+	return out, nil
+}
+
+// Measured on 12 Dec at 14:25 UTC: at +3 s and +18 s the API listed ETH/USD's 14:20 candle with
+// close 1475.06 (the 14:23 minute's), at +40 s with 1473.72. A warm-up in that window must wait.
+func TestWarmUpWaitsForTheLastMinuteOfALongerCandle(t *testing.T) {
+	prevRetry, prevSettle := WarmUpRetry, WarmUpSettle
+	WarmUpRetry, WarmUpSettle = 20*time.Millisecond, 300*time.Millisecond
+	defer func() { WarmUpRetry, WarmUpSettle = prevRetry, prevSettle }()
+	boundary := time.Now().UTC().Truncate(5 * time.Minute)
+	started := time.Now()
+	clock := func() time.Time { return boundary.Add(50 * time.Millisecond).Add(time.Since(started)) }
+	// Candles up to the one that just closed, closes 1 ... 10; the first answer says 40 for the last.
+	closes := make([]Close, 10)
+	for i := range closes {
+		closes[i] = Close{Start: boundary.Add(time.Duration(i-10) * 5 * time.Minute), Value: float64(i + 1)}
+	}
+	hist := &settlingHistory{closes: closes, stale: 40}
+	h := startClock(t, filepath.Join(t.TempDir(), "s.db"), hist, clock)
+	defer h.stop()
+	r := h.rule("u", `{"left":{"indicator":{"name":"sma","interval":"5min","time_period":3}},"op":"gt","right":{"value":0}}`, "ETH/USD")
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		h.engine.OnStreamTick(Tick{Symbol: "ETH/USD", Price: 100, Time: clock()})
+		st, err := h.engine.Status(context.Background(), r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c := st[0].Checks[0]; c.L != nil {
+			// SMA(3) of 8, 9, 10 is 9; with the minute-old close it would be (8+9+40)/3 = 19.
+			if *c.L != 9 {
+				t.Fatalf("sma %v, want 9 (history answers: %d)", *c.L, hist.calls.Load())
+			}
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("indicator never warmed up")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
