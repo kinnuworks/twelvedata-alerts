@@ -110,11 +110,15 @@ func number(t *testing.T, raw json.RawMessage) float64 {
 func TestHealth(t *testing.T) {
 	f := newFixture(t, time.Now().Add(-90*time.Second), 1)
 	out := f.get(t, "/health")
-	if got := keys(out); !reflect.DeepEqual(got, []string{"status", "uptime_s"}) {
+	if got := keys(out); !reflect.DeepEqual(got, []string{"status", "uptime_s", "version"}) {
 		t.Fatalf("keys %v", got)
 	}
 	if string(out["status"]) != `"ok"` {
 		t.Fatalf("status %s", out["status"])
+	}
+	// The build's commit (set at build time; "dev" for go run), so a check can say what it ran on.
+	if string(out["version"]) != `"`+system.Version+`"` || system.Version == "" {
+		t.Fatalf("version %s, want %q", out["version"], system.Version)
 	}
 	if up := number(t, out["uptime_s"]); up < 90 || up > 95 {
 		t.Fatalf("uptime_s %v, want about 90", up)
