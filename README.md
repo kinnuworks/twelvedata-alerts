@@ -4,6 +4,8 @@ An alert engine for Twelve Data. Traders and AI agents describe market events as
 
 ![The trader UI: the engine's own counters along the top, active rules with live lamps, alerts as they fire](design/out/readme-hero.png)
 
+**Demo video (99 s):** https://youtu.be/R---idZE5Nk
+
 **Live:** https://tripwire-alerts-production.up.railway.app (UI at `/`, API description at [`/openapi.json`](https://tripwire-alerts-production.up.railway.app/openapi.json), counters at [`/stats`](https://tripwire-alerts-production.up.railway.app/stats))
 
 **Try it in 30 seconds:** open the live URL. It opens on the trader `demo-desk`, whose rules (BTC and ETH momentum on 1-minute candles, a crypto MACD flip, a EUR/USD band break, oversold big tech on daily candles, earnings beats, fresh news) are watching the market now; their alerts appear as they fire, and each rule card shows how close its condition is.
