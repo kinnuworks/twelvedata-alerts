@@ -126,7 +126,7 @@ func schemas() m {
 				"properties": m{
 					"name":     m{"type": "string", "description": "Any Twelve Data indicator on 1day; on intraday intervals the engine computes " + join(indicator.Names())},
 					"interval": m{"enum": rule.SupportedIntervals()},
-					"output":   m{"type": "string", "description": "For multi-output indicators: macd_signal, macd_hist, upper_band, lower_band, ..."},
+					"output":   m{"type": "string", "description": "One line of a multi-line indicator: macd, macd_signal, macd_hist for macd; upper_band, middle_band, lower_band for bbands. Without it the first line is used (macd, upper_band); an unknown line is a 400."},
 				},
 				"additionalProperties": m{"type": []string{"number", "string"}, "description": "Indicator parameters, e.g. time_period"},
 			}}},

@@ -1012,7 +1012,7 @@ function renderOperand(c, side) {
     }
     if (OUTPUTS[nm] || m.ind.output) {
       parts.push(mini('Output', h('input', { id: `${idb}-output`, class: 'output', list: OUTPUTS[nm] || null, value: m.ind.output, size: 10, spellcheck: 'false',
-        placeholder: nm === 'macd' ? 'macd' : nm === 'bbands' ? 'middle_band' : '', 'data-path': p + '.indicator.output',
+        placeholder: nm === 'macd' ? 'macd' : nm === 'bbands' ? 'upper_band' : '', 'data-path': p + '.indicator.output',
         oninput: e => { m.ind.output = e.target.value; changed(false); } })));
     }
     if (m.ind.interval === '1day' || Object.keys(m.params).length) {

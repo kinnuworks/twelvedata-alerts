@@ -35,17 +35,17 @@ func (b *BBands) Value(out string) (float64, bool) {
 	}
 	std := math.Sqrt(v / n)
 	switch out {
-	case "upper_band":
-		return mid + b.sd*std, true
+	case "middle_band":
+		return mid, true
 	case "lower_band":
 		return mid - b.sd*std, true
 	default:
-		return mid, true
+		return mid + b.sd*std, true
 	}
 }
 
 func init() {
-	Register(Kind{Name: "bbands", Outputs: []string{"middle_band", "upper_band", "lower_band"},
+	Register(Kind{Name: "bbands", Outputs: []string{"upper_band", "middle_band", "lower_band"},
 		Params: []string{"time_period", "sd"},
 		New: func(p Params) (Indicator, error) {
 			n, err := p.int("time_period", 20)

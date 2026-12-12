@@ -162,6 +162,8 @@ func parseIndicator(raw json.RawMessage, path string) (Operand, error) {
 		if err := validateStream(ind, path); err != nil {
 			return nil, err
 		}
+	} else if kind, ok := indicator.Lookup(ind.Name); ok && !kind.HasOutput(ind.Output) {
+		return nil, errAt(path+".output", "%s has outputs %s", ind.Name, strings.Join(kind.Outputs, ", "))
 	}
 	return ind, nil
 }

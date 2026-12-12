@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"tripwire/app/market/indicator"
 	"tripwire/app/rule"
 	"tripwire/platform/twelvedata"
 )
@@ -215,8 +216,9 @@ func (d *Data) Document(ctx context.Context, endpoint, symbol string) (any, erro
 	})
 }
 
-// pick chooses an indicator's output: the one asked for, else the one named like the indicator,
-// else the middle band, else the only one.
+// pick chooses an indicator's output: the one asked for, else the first line (the spec's default:
+// macd, upper_band), which is the one named like the indicator or, for the indicators the engine
+// also computes on the stream, their first output; else the only one.
 func pick(vals map[string]float64, ind rule.Indicator) (float64, bool) {
 	if vals == nil {
 		return 0, false
@@ -228,8 +230,9 @@ func pick(vals map[string]float64, ind rule.Indicator) (float64, bool) {
 	if v, ok := vals[ind.Name]; ok {
 		return v, true
 	}
-	if v, ok := vals["middle_band"]; ok {
-		return v, true
+	if k, ok := indicator.Lookup(ind.Name); ok {
+		v, ok := vals[k.Outputs[0]]
+		return v, ok
 	}
 	if len(vals) == 1 {
 		for _, v := range vals {
