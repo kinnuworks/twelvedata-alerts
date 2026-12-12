@@ -73,11 +73,22 @@ var schema = []string{
 		price REAL NOT NULL,
 		ts INTEGER NOT NULL
 	)`,
-	`CREATE TABLE IF NOT EXISTS news_seen (
+	// The news items each rule has handled on a symbol ("" marks the rule's baseline).
+	`CREATE TABLE IF NOT EXISTS news_handled (
+		rule_id TEXT NOT NULL REFERENCES rules(id) ON DELETE CASCADE,
 		symbol TEXT NOT NULL,
 		item_id TEXT NOT NULL,
-		PRIMARY KEY (symbol, item_id)
+		PRIMARY KEY (rule_id, symbol, item_id)
 	)`,
+	// Until 12 Dec 2026 handled items were kept per symbol (news_seen). They move to each news rule
+	// that had handled news on that symbol, so the upgrade fires nothing twice; then the old table
+	// goes. On a database that never had it, these three statements do nothing.
+	`CREATE TABLE IF NOT EXISTS news_seen (symbol TEXT NOT NULL, item_id TEXT NOT NULL, PRIMARY KEY (symbol, item_id))`,
+	`INSERT OR IGNORE INTO news_handled (rule_id, symbol, item_id)
+		SELECT rs.rule_id, s.symbol, s.item_id FROM news_seen s
+		JOIN rule_state rs ON rs.symbol = s.symbol
+		JOIN rules r ON r.id = rs.rule_id AND r.mode = 'news'`,
+	`DROP TABLE news_seen`,
 }
 
 // Boot records one more start of the engine and returns how many starts there have been.

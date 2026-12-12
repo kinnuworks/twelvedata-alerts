@@ -194,35 +194,53 @@ func (w *Runner) rulesFor(sym string) []*rule.Rule {
 	return out
 }
 
-// poll fetches a symbol's news and fires its rules once per fresh item, oldest first.
+// poll fetches a symbol's news and fires each of its rules once per item that is fresh for that
+// rule, oldest first. A rule's first poll records items older than Fresh as its baseline, so a
+// new rule gets the last day's news once, whatever other rules on the symbol already handled.
 func (w *Runner) poll(ctx context.Context, sym string) error {
+	rules := w.rulesFor(sym)
+	if len(rules) == 0 {
+		return nil
+	}
 	items, err := w.feed.Latest(ctx, sym)
 	if err != nil {
 		return err
 	}
-	seen, base, err := w.repo.Seen(ctx, sym)
+	seen, err := w.repo.Seen(ctx, sym)
 	if err != nil {
 		return err
 	}
-	if !base {
-		cutoff := w.now().Add(-Fresh)
+	cutoff := w.now().Add(-Fresh)
+	for _, r := range rules {
+		if seen[r.ID][baselineID] {
+			continue
+		}
+		if seen[r.ID] == nil {
+			seen[r.ID] = map[string]bool{}
+		}
 		ids := make([]string, 0, len(items))
 		for _, it := range items {
 			if it.Time.Before(cutoff) {
 				ids = append(ids, it.ID)
-				seen[it.ID] = true
+				seen[r.ID][it.ID] = true
 			}
 		}
-		if err := w.repo.Baseline(ctx, sym, ids); err != nil {
+		if err := w.repo.Baseline(ctx, r.ID, sym, ids); err != nil {
 			return err
 		}
 	}
 	sort.Slice(items, func(i, j int) bool { return items[i].Time.Before(items[j].Time) })
 	for _, it := range items {
-		if seen[it.ID] {
+		var todo []*rule.Rule
+		for _, r := range rules {
+			if !seen[r.ID][it.ID] {
+				todo = append(todo, r)
+			}
+		}
+		if len(todo) == 0 {
 			continue
 		}
-		if err := w.handle(ctx, sym, it); err != nil {
+		if err := w.handle(ctx, sym, it, todo); err != nil {
 			return err
 		}
 	}
@@ -243,11 +261,12 @@ func (e env) News(n rule.News) (float64, bool) {
 	return 0, true
 }
 
-func (w *Runner) handle(ctx context.Context, sym string, it Item) error {
+// handle checks one item against the rules that haven't handled it yet.
+func (w *Runner) handle(ctx context.Context, sym string, it Item, rules []*rule.Rule) error {
 	now := w.now().UTC()
 	var alerts []alert.Alert
 	states := map[string]rule.State{}
-	for _, r := range w.rulesFor(sym) {
+	for _, r := range rules {
 		base, err := w.data.Latest(ctx, r, sym)
 		if err != nil {
 			w.log.Warn("news rule data", "rule", r.ID, "err", err)

@@ -9,49 +9,61 @@ import (
 	"tripwire/app/rule"
 )
 
-// Repository stores which news items the engine has seen and the news rules' states.
+// Repository stores which news items each rule has handled and the news rules' states.
 type Repository struct{ db *sql.DB }
 
 // NewRepository returns a repository on db.
 func NewRepository(db *sql.DB) *Repository { return &Repository{db: db} }
 
-// baselineID marks a symbol whose existing items were recorded without firing.
+// baselineID marks a rule whose older items on a symbol were recorded without firing.
 const baselineID = ""
 
-// Seen returns the item ids recorded for a symbol, and whether the symbol has a baseline.
-func (r *Repository) Seen(ctx context.Context, symbol string) (map[string]bool, bool, error) {
-	rows, err := r.db.QueryContext(ctx, `SELECT item_id FROM news_seen WHERE symbol = ?`, symbol)
+// Seen returns, per rule, the item ids it has handled on a symbol (baselineID among them once
+// the rule has its baseline).
+func (r *Repository) Seen(ctx context.Context, symbol string) (map[string]map[string]bool, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT rule_id, item_id FROM news_handled WHERE symbol = ?`, symbol)
 	if err != nil {
-		return nil, false, err
+		return nil, err
 	}
 	defer func() { _ = rows.Close() }()
-	seen, base := map[string]bool{}, false
+	seen := map[string]map[string]bool{}
 	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, false, err
+		var ruleID, id string
+		if err := rows.Scan(&ruleID, &id); err != nil {
+			return nil, err
 		}
-		if id == baselineID {
-			base = true
+		if seen[ruleID] == nil {
+			seen[ruleID] = map[string]bool{}
 		}
-		seen[id] = true
+		seen[ruleID][id] = true
 	}
-	return seen, base, rows.Err()
+	return seen, rows.Err()
 }
 
-// Baseline records a symbol's current items without firing anything.
-func (r *Repository) Baseline(ctx context.Context, symbol string, ids []string) error {
+// Baseline records a rule's older items on a symbol without firing anything.
+func (r *Repository) Baseline(ctx context.Context, ruleID, symbol string, ids []string) error {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	for _, id := range append(ids, baselineID) {
-		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO news_seen (symbol, item_id) VALUES (?, ?)`, symbol, id); err != nil {
-			return err
-		}
+	if err := markHandled(ctx, tx, []string{ruleID}, symbol, append(ids, baselineID)...); err != nil {
+		return err
 	}
 	return tx.Commit()
+}
+
+// markHandled records items as handled by rules; rows of a rule deleted meanwhile are skipped.
+func markHandled(ctx context.Context, tx *sql.Tx, ruleIDs []string, symbol string, itemIDs ...string) error {
+	for _, ruleID := range ruleIDs {
+		for _, id := range itemIDs {
+			if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO news_handled (rule_id, symbol, item_id)
+				SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM rules WHERE id = ?)`, ruleID, symbol, id, ruleID); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // State loads a news rule's state for a symbol.
@@ -69,9 +81,9 @@ func (r *Repository) State(ctx context.Context, ruleID, symbol string) (rule.Sta
 	return st, nil
 }
 
-// Handled saves, in one transaction, an item as seen, the alerts it fired and the rules' states.
-// If the engine dies before this commits, the item is handled again with the same firing numbers,
-// so its alerts are stored exactly once.
+// Handled saves, in one transaction, an item as handled by the rules that checked it, the alerts
+// it fired and those rules' states. If the engine dies before this commits, the item is handled
+// again with the same firing numbers, so its alerts are stored exactly once.
 func (r *Repository) Handled(ctx context.Context, symbol, itemID string, alerts []alert.Alert, states map[string]rule.State) error {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -92,7 +104,11 @@ func (r *Repository) Handled(ctx context.Context, symbol, itemID string, alerts 
 			return err
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO news_seen (symbol, item_id) VALUES (?, ?)`, symbol, itemID); err != nil {
+	ruleIDs := make([]string, 0, len(states))
+	for id := range states {
+		ruleIDs = append(ruleIDs, id)
+	}
+	if err := markHandled(ctx, tx, ruleIDs, symbol, itemID); err != nil {
 		return err
 	}
 	return tx.Commit()
