@@ -44,11 +44,25 @@ func NewRunner(log *slog.Logger, data *Data, repo *Repository) *Runner {
 // Load registers stored daily rules at startup.
 func (w *Runner) Load(rules []*rule.Rule) {
 	w.mu.Lock()
-	defer w.mu.Unlock()
+	n := 0
 	for _, r := range rules {
 		if r.Mode == rule.ModeDaily {
 			w.rules[r.ID] = r
+			n++
 		}
+	}
+	w.mu.Unlock()
+	if n > 0 {
+		w.kickSoon()
+	}
+}
+
+// kickSoon asks Run for a sweep after KickDelay, so rules that arrive together share one
+// batched fetch.
+func (w *Runner) kickSoon() {
+	select {
+	case w.kick <- struct{}{}:
+	default:
 	}
 }
 
@@ -62,10 +76,7 @@ func (w *Runner) Add(_ context.Context, r *rule.Rule, persist func(int64) error)
 	w.mu.Unlock()
 	// The next sweep finds it due (it has no next check yet) and fetches its data in a batch
 	// with every other rule created meanwhile.
-	select {
-	case w.kick <- struct{}{}:
-	default:
-	}
+	w.kickSoon()
 	return nil
 }
 
@@ -95,7 +106,8 @@ func (w *Runner) enqueue(j job) {
 	}
 }
 
-// Run checks due rules every minute with a few workers until ctx ends.
+// Run checks due rules every minute with a few workers until ctx ends. Rules from Load or Add
+// are first checked one KickDelay after they arrive.
 func (w *Runner) Run(ctx context.Context, workers int) {
 	for range workers {
 		go func() {
@@ -109,7 +121,6 @@ func (w *Runner) Run(ctx context.Context, workers int) {
 			}
 		}()
 	}
-	w.sweep(ctx)
 	t := time.NewTicker(time.Minute)
 	defer t.Stop()
 	for {
