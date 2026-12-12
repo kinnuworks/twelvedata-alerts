@@ -391,3 +391,15 @@ input.fieldpath { min-width: 240px; }
 .a-headline { font-size: var(--read); line-height: 1.4; margin: 6px 0 0; color: var(--ink); }
 
 .nowrap { white-space: nowrap; }
+
+/* news rules: a headline watch instead of live checks */
+.lamp.idle { background: var(--lamp-idle, var(--muted)); box-shadow: none; opacity: .6; }
+.lamp-state.idle { color: var(--muted); }
+.news-watch .lamp-sym-head { margin-bottom: 0; }
+.mode-news { background: var(--chip-bg); color: var(--ink-2); }
+.operand input.contains { min-width: 0; }
+/* the agent line under the hero subtitle */
+.hero-agents { margin: 10px 0 0; font-size: var(--small); color: var(--muted); }
+.hero-agents code { font-family: var(--mono); color: var(--ink-2); }
+.hero-agents a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.hero-agents a:hover { color: var(--ink); }

@@ -182,7 +182,10 @@ function operandText(o, subj) {
     return s;
   }
   if ('field' in o) return fieldLabel(o.field);
-  if ('news' in o) return subj ? `fresh ${subj} news` : 'fresh news';
+  if ('news' in o) {
+    const w = o.news && typeof o.news.contains === 'string' ? o.news.contains : '';
+    return (subj ? `fresh ${subj} headline` : 'fresh headline') + (w ? ` containing “${w}”` : '');
+  }
   return '?';
 }
 /* Returns segments [{t, kw?}] so keywords can be styled. */
@@ -199,7 +202,18 @@ function condSegments(c, subj, top = true) {
     if (!parts.length) out.push({ t: '(no conditions)' });
     return out;
   }
+  if (isNewsCheck(c)) {
+    const w = c.left.news && typeof c.left.news.contains === 'string' ? c.left.news.contains : '';
+    return [{ t: w ? `a fresh headline containing “${w}”` : 'a fresh headline' }];
+  }
   return [{ t: `${operandText(c.left, subj)} ${OP_SYM[c.op] || c.op || '?'} ${operandText(c.right, subj)}` }];
+}
+/* {news} > 0 (or >= 1) is how the API spells "a fresh headline arrived". */
+function isNewsCheck(c) {
+  const l = c.left, r = c.right;
+  if (!l || typeof l !== 'object' || !('news' in l) || !r || typeof r !== 'object' || !('value' in r)) return false;
+  const v = Number(r.value);
+  return (c.op === 'gt' && v === 0) || (c.op === 'gte' && v === 1);
 }
 function subjectFor(symbols) { return symbols && symbols.length === 1 ? symbols[0] : ''; }
 function condText(c, symbols) { return condSegments(c, subjectFor(symbols)).map(s => s.t).join(''); }
@@ -220,13 +234,16 @@ function analyze(c) {
         if (o.indicator.interval === '1day') r.daily = true; else r.intraday = true;
       }
       if ('field' in o) { r.daily = true; r.field = true; }
+      if ('news' in o) r.news = true;
     }
   })(c);
-  r.mode = r.daily ? 'daily' : 'stream';
-  r.mixed = r.daily && r.intraday;
+  // Same order as the engine: news wins, then daily, else the live stream.
+  r.mode = r.news ? 'news' : r.daily ? 'daily' : 'stream';
+  r.mixed = (r.daily && r.intraday) || (r.news && r.intraday);
   return r;
 }
 function modeBadge(mode) {
+  if (mode === 'news') return h('span', { class: 'badge mode-news', title: 'Fires once for each new Twelve Data press release on these symbols' }, 'Headlines');
   return mode === 'daily'
     ? h('span', { class: 'badge mode-daily', title: 'Checked once per closed daily candle' }, 'Daily close')
     : h('span', { class: 'badge mode-stream', title: 'Checked on every price tick' }, 'Live stream');
@@ -423,7 +440,8 @@ function leaveForcedState() {
 }
 
 /* ---------- proof strip: the engine's own counters from GET /stats ---------- */
-const PROOF = [['restarts', 'Restarts survived'], ['dups', 'Duplicates blocked'], ['p99', 'p99 tick latency'], ['credits', 'Credits this minute'], ['stream', 'Stream']];
+const DUPS_TITLE = 'Every alert is stored once per rule, symbol and firing number. A repeat is refused and counted here.';
+const PROOF = [['restarts', 'Restarts survived'], ['dups', 'Repeats refused'], ['p99', 'p99 tick latency'], ['credits', 'Twelve Data credits / min'], ['stream', 'Stream']];
 function proofCell(key, label, value, o = {}) {
   return h('div', { class: 'proof-cell' + (o.cls ? ' ' + o.cls : ''), id: 'proof-' + key, title: o.title || '' },
     h('span', { class: 'proof-k' }, label),
@@ -448,10 +466,10 @@ function renderStatus() {
   const streamText = connected ? `connected · ${nf.format(st.symbols_subscribed ?? 0)} symbols` : (st.symbols_wanted ? 'disconnected' : 'idle, no live symbols');
   put(box,
     proofCell('restarts', 'Restarts survived', nf.format(s.restarts ?? 0), { title: 'Times the engine came back from a stop or kill -9 with every rule and alert intact' }),
-    proofCell('dups', 'Duplicates blocked', nf.format(s.duplicates_blocked ?? 0), { title: 'Alerts the unique key refused to store twice' }),
+    proofCell('dups', 'Repeats refused', nf.format(s.duplicates_blocked ?? 0), { title: DUPS_TITLE }),
     proofCell('p99', 'p99 tick latency', fmtNum(en.p99_tick_latency_ms ?? 0), { unit: 'ms', title: `Tick to alert check. p50 ${fmtNum(en.p50_tick_latency_ms ?? 0)} ms, max ${fmtNum(en.max_tick_latency_ms ?? 0)} ms` }),
-    proofCell('credits', 'Credits this minute', h('span', {}, nf.format(used), h('span', { class: 'proof-u' }, `/${nf.format(per)}`)),
-      { title: 'Twelve Data credits used this minute, engine-wide' }),
+    proofCell('credits', 'Twelve Data credits / min', h('span', {}, nf.format(used), h('span', { class: 'proof-u' }, `/${nf.format(per)}`)),
+      { title: `Twelve Data API credits used this minute by the whole engine, out of ${nf.format(per)}` }),
     proofCell('stream', 'Stream', streamText, { cls: connected ? 'ok' : (st.symbols_wanted ? 'bad' : ''), lamp: connected ? 'on' : (st.symbols_wanted ? 'bad' : 'off'),
       title: `Reconnects ${st.reconnects ?? 0}; ticks received ${nf.format(st.ticks_received ?? 0)}` }),
     S.statsError ? h('div', { class: 'proof-stale' }, 'Stale: the engine stopped answering. Retrying.') : null,
@@ -478,6 +496,14 @@ function checkNode(c) {
     h('span', { class: 'check-mark', 'aria-label': c.holds ? 'holds' : 'does not hold' }, c.holds ? '✓' : '✗'));
 }
 function renderLamps(r) {
+  if (r.mode === 'news') {
+    const on = newsFresh(r);
+    return h('div', { class: 'lamps', 'aria-label': 'Headline watch' },
+      h('div', { class: 'lamp-sym news-watch' },
+        h('div', { class: 'lamp-sym-head' },
+          h('span', { class: 'lamp ' + (on ? 'on' : 'idle'), 'aria-hidden': 'true' }),
+          h('span', { class: 'lamp-state' + (on ? '' : ' idle') }, on ? 'Watching headlines · fired in the last 24 h' : 'Watching headlines'))));
+  }
   const st = S.status.get(r.rule_id);
   if (!st || !Array.isArray(st.symbols) || !st.symbols.length) return null;
   const rows = st.symbols.slice(0, 4);
@@ -490,6 +516,12 @@ function renderLamps(r) {
       Array.isArray(sy.checks) && sy.checks.length ? h('ul', { class: 'checks' }, sy.checks.map(checkNode)) : null)),
     st.symbols.length > rows.length ? h('p', { class: 'hint' }, `+${st.symbols.length - rows.length} more symbols`) : null);
 }
+function newsFresh(r) {
+  const f = alertsFor(r.rule_id), last = f[f.length - 1];
+  const t = last ? parseTime(last.detected_at) : null;
+  return !!(t && Date.now() - t < 24 * 3600e3);
+}
+function ruleLamp(r) { return r.mode === 'news' ? (newsFresh(r) ? 'on' : 'idle') : (ruleHolds(r) ? 'on' : 'off'); }
 function ruleHolds(r) {
   const st = S.status.get(r.rule_id);
   return !!(st && Array.isArray(st.symbols) && st.symbols.some(sy => sy.active));
@@ -498,7 +530,7 @@ function updateLamps(id) {
   const r = ruleById(id); if (!r) return;
   const card = document.getElementById('rule-' + safeId(id)); if (!card) return;
   const box = card.querySelector('.lamps-slot'); if (box) put(box, renderLamps(r));
-  const lamp = card.querySelector('.rule-lamp'); if (lamp) lamp.className = 'lamp rule-lamp ' + (ruleHolds(r) ? 'on' : 'off');
+  const lamp = card.querySelector('.rule-lamp'); if (lamp) lamp.className = 'lamp rule-lamp ' + ruleLamp(r);
 }
 async function pollStatusFor(id) {
   const gen = S.gen;
@@ -583,7 +615,7 @@ function renderRuleCard(r) {
     : h('span', { class: 'muted' }, 'Not fired yet');
   return h('article', { class: 'rule', id: 'rule-' + id, 'data-rule': r.rule_id, 'aria-labelledby': `rt-${id}` },
     h('header', { class: 'rule-head' },
-      h('span', { class: 'lamp rule-lamp ' + (ruleHolds(r) ? 'on' : 'off'), 'aria-hidden': 'true' }),
+      h('span', { class: 'lamp rule-lamp ' + ruleLamp(r), 'aria-hidden': 'true' }),
       r.name ? h('h3', { id: `rt-${id}` }, r.name) : h('h3', { id: `rt-${id}`, class: 'unnamed' }, sentenceNode(r.condition, r.symbols, 'title-sentence', 'span')),
       modeBadge(r.mode)),
     r.name ? sentenceNode(r.condition, r.symbols) : null,
@@ -592,7 +624,7 @@ function renderRuleCard(r) {
       h('span', { class: 'chips', 'aria-label': 'Symbols' }, r.symbols.map(s => h('span', { class: 'chip' }, s))),
       h('span', { class: 'fired' }, firedNode)),
     h('div', { class: 'rule-actions' },
-      h('button', { type: 'button', class: 'btn small', id: `bt-${id}`, onclick: () => openBacktest(r) }, 'Backtest 30 days'),
+      r.mode === 'news' ? null : h('button', { type: 'button', class: 'btn small', id: `bt-${id}`, onclick: () => openBacktest(r) }, 'Backtest 30 days'),
       h('button', { type: 'button', class: 'btn small', id: `dup-${id}`, title: 'Open a copy in the builder (rules are immutable; edit the copy, then delete the original)',
         onclick: () => openBuilder({ name: r.name ? `${r.name} (copy)` : '', symbols: r.symbols, condition: r.condition }, { title: 'Edit a copy' }) }, 'Duplicate & edit'),
       h('button', { type: 'button', class: 'btn small danger', id: `del-${id}`, onclick: () => requestDelete(r) }, 'Delete'),
@@ -707,6 +739,7 @@ function renderAlert(a) {
   if (lag == null) lagText = '';
   else if (lag < 0) lagText = `Detected ${fmtTime(a.detected_at)} (tick stamped ${fmtDur(-lag)} ahead of the engine clock)`;
   else if (daily) lagText = `Detected ${fmtDur(lag)} after the candle date`;
+  else if (lag < 1) lagText = `Detected under 1 ms after the ${r && r.mode === 'news' ? 'headline' : 'tick'} arrived`;
   else lagText = `Detected in ${fmtDur(lag)}`;
   return h('li', { class: 'alert' + (isNew ? ' new' : '') + (age < 2000 ? ' fresh' : ''), 'data-rule': a.rule_id || '' },
     h('div', { class: 'a-head' },
@@ -760,7 +793,7 @@ function operandFromJSON(o, path) {
     m.params = {};
     for (const [k, v] of Object.entries(i)) if (!['name', 'interval', 'time_period', 'output'].includes(k)) m.params[k] = v;
   } else if ('field' in o) { m.kind = 'field'; m.field = String(o.field ?? ''); }
-  else if ('news' in o) m.kind = 'news';
+  else if ('news' in o) { m.kind = 'news'; m.contains = o.news && typeof o.news.contains === 'string' ? o.news.contains : ''; }
   else throw new ShapeError(path, `unknown operand "${keys[0]}"; use price, value, indicator, field or news`);
   return m;
 }
@@ -795,7 +828,7 @@ function operandToJSON(m) {
       return { indicator: i };
     }
     case 'field': return { field: m.field.trim() };
-    case 'news': return { news: {} };
+    case 'news': { const w = String(m.contains || '').trim(); return { news: w ? { contains: w } : {} }; }
   }
   return {};
 }
@@ -950,7 +983,10 @@ function renderOperand(c, side) {
       placeholder: 'earnings.earnings.0.surprise_prc', 'aria-label': `${sideName}: fundamentals field path`, 'data-path': p + '.field', 'data-required': '1',
       oninput: e => { m.field = e.target.value; changed(false); } }));
   } else if (m.kind === 'news') {
-    parts.push(h('span', { class: 'hint price-hint' }, 'each fresh news item alerts once'));
+    parts.push(h('input', { id: `${idb}-contains`, class: 'contains', value: m.contains || '', size: 18, spellcheck: 'false', autocomplete: 'off',
+      placeholder: 'any headline', 'aria-label': `${sideName}: only headlines containing`, 'data-path': p + '.news.contains',
+      oninput: e => { m.contains = e.target.value; changed(false); } }),
+      h('span', { class: 'hint price-hint' }, 'leave empty for every headline; each one alerts once'));
   } else {
     parts.push(h('span', { class: 'hint price-hint' }, 'latest tick / daily close'));
   }
@@ -984,12 +1020,16 @@ function updateDerived(o = {}) {
   if (spec.symbols.length > 1) $('#b-preview').append(h('span', { class: 'muted' }, ` — on ${spec.symbols.join(', ')}`));
   else if (!spec.symbols.length) $('#b-preview').append(h('span', { class: 'muted' }, ' — add a symbol'));
   const badge = $('#b-mode');
-  badge.className = 'badge ' + (a.mode === 'daily' ? 'mode-daily' : 'mode-stream');
-  badge.textContent = a.mode === 'daily' ? 'Daily close' : 'Live stream';
+  badge.className = 'badge mode-' + a.mode;
+  badge.textContent = { news: 'Headlines', daily: 'Daily close', stream: 'Live stream' }[a.mode];
   const note = $('#b-mode-note');
   note.classList.toggle('warn', a.mixed);
   note.textContent = a.mixed
-    ? 'This mixes 1day data with intraday intervals. The engine runs a rule either on the live stream or on daily candles, so split it into two rules.'
+    ? (a.news
+      ? 'Headline rules can use daily data and fundamentals, not intraday intervals. Switch the indicator to 1day or split it into two rules.'
+      : 'This mixes 1day data with intraday intervals. The engine runs a rule either on the live stream or on daily candles, so split it into two rules.')
+    : a.mode === 'news'
+      ? 'Checked once for each new Twelve Data press release on these symbols.'
     : a.mode === 'daily'
       ? `Checked once per closed daily candle${a.field ? ' (fundamentals fields are daily only)' : ''}. Can be backtested.`
       : 'Checked on every price tick. Uses intraday intervals only; add a 1day indicator or a fundamental for a daily rule.';
@@ -1098,7 +1138,7 @@ async function saveRule() {
     renderRules(); renderFeedFilter(); renderFeed();
     const card = document.getElementById('rule-' + safeId(rule.rule_id));
     if (card) { card.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); const b = card.querySelector('button'); if (b) b.focus({ preventScroll: true }); }
-    toast(`Rule saved. Watching ${rule.symbols.join(', ')} ${rule.mode === 'daily' ? 'at each daily close' : 'on every tick'}.`);
+    toast(`Rule saved. Watching ${rule.symbols.join(', ')} ${{ daily: 'at each daily close', news: 'for each new headline' }[rule.mode] || 'on every tick'}.`);
     loadRules(true); pollAlerts();
   } catch (e) {
     if (e.status === 400) B.error = parseApiError(e.message);
@@ -1360,7 +1400,7 @@ async function openStateBacktest() {
   // Prefer a real saved rule (daily first); fall back to a labelled sample.
   let rules = [];
   try { rules = (await api('GET', `${U()}/rules`)).rules || []; } catch (_) { /* fall through */ }
-  const rule = rules.find(r => r.mode === 'daily') || rules.find(r => !analyze(r.condition).intraday);
+  const rule = rules.find(r => r.mode === 'daily') || rules.find(r => r.mode !== 'news' && !analyze(r.condition).intraday);
   if (rule) openBacktest(rule, { sampleFallback: true });
   else openBacktest({ name: TEMPLATES[2].spec.name, symbols: TEMPLATES[2].spec.symbols, condition: TEMPLATES[2].spec.condition, mode: 'daily' }, { sampleOnly: `Trader “${S.user}” has no saved rule that can be backtested, so this uses the AAPL template rule.` });
 }

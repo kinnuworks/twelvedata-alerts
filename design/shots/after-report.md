@@ -12,7 +12,7 @@ URL: http://localhost:8091/?user=demo-desk
 - pass: reduced motion flag set (data-motion=reduce); look at after-reduced-motion.png
 - pass: no-WebGL fallback (data-webgl=null); look at after-no-webgl.png
     runtime.js is not loaded, so no flags are set
-- pass: first screen in about 2 s: FCP 448 ms, LCP 448 ms, load 863 ms (cold cache, 2x CPU, 20 Mbps)
+- pass: first screen in about 2 s: FCP 448 ms, LCP 448 ms, load 669 ms (cold cache, 2x CPU, 20 Mbps)
 - pass: every state passes text size, phone width and contrast at 1440 and 375 (empty, loading, error, result)
 
 ## Default AI look (anything the base reference does itself is allowed)
@@ -22,8 +22,8 @@ URL: http://localhost:8091/?user=demo-desk
 - pass: no gradient text (0)
 - pass: no glass blur everywhere (0 blurred surfaces)
 - pass: no tracked all-caps labels everywhere (35, reference has 4)
-- pass: no small mono labels outside code (179, reference has 4)
-- pass: no "A · B · C" meta strings (1)
+- pass: no small mono labels outside code (192, reference has 4)
+- pass: no "A · B · C" meta strings (2)
 - pass: no 01 / 02 / 03 markers (0)
 - pass: no arrow on every link or button (0)
 - pass: no emoji in headings, buttons or nav (0)
@@ -37,11 +37,11 @@ Every FAIL line here gets fixed. Only the words, data and product inside each sl
 - pass: header: logo, 4 links and a "G E T S T A R T E D G E T S T " button (#e5ff5d) (ours: 3 links, "Trader demo-desk ▾" button)
 - pass: no pill above the headline (ours: none)
 - pass: headline: 2 lines, 6 words (ours 1 lines, 6 words)
-- FAIL: text under the headline: 1 lines, about 9 words (ours: 13 lines, 37 words)
+- FAIL: text under the headline: 1 lines, about 9 words (ours: 14 lines, 44 words)
 - pass: buttons under the headline: 0 (ours 0)
 - pass: no small print between the text and the visual (ours: 0 lines)
-- pass: main visual on the first screen: <canvas> 1278×738 at y=64 (ours: <main> 1280×2480 at y=417)
-- FAIL: main visual starts at about the same height (ours y=417, reference y=64)
+- pass: main visual on the first screen: <canvas> 1278×738 at y=64 (ours: <main> 1280×2527 at y=446)
+- FAIL: main visual starts at about the same height (ours y=446, reference y=64)
 - pass: backdrop behind the headline: gradient (ours: gradient); draw our own in the same style
 - FAIL: accent colours come from the reference (#e5ff5d); ours adds #00e599, #ffcb6b, #ff6b8a
 
@@ -54,7 +54,7 @@ Each DIFFERS line is either fixed or explained in STATE.md.
 - match: display case and style (ours none/normal, reference none/normal)
 - match: body size (ours 13px, reference 14px)
 - match: display face is not a generic fallback (ours Geist, reference Geist)
-- match: body face is not a generic fallback (ours JetBrains Mono, reference Manrope)
+- match: body face is not a generic fallback (ours Manrope, reference Manrope)
 - match: primary button corners (ours 4, reference 4)
 - match: primary button height (ours 40px, reference 48px)
 - match: primary button case (ours uppercase, reference uppercase)
