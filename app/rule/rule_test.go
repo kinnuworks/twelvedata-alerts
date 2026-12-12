@@ -44,6 +44,8 @@ func TestValidationReasons(t *testing.T) {
 		{"stream non-price indicator", `{"left":{"indicator":{"name":"obv","interval":"5min"}},"op":"gt","right":{"value":1}}`, "available on 1day", nil},
 		{"mixed daily intraday", `{"all":[{"left":{"indicator":{"name":"rsi","interval":"1day"}},"op":"lt","right":{"value":30}},{"left":{"indicator":{"name":"rsi","interval":"5min"}},"op":"lt","right":{"value":30}}]}`, "split it into two rules", nil},
 		{"bad field", `{"left":{"field":"nodots"},"op":"gt","right":{"value":1}}`, "condition.left.field", nil},
+		{"engine-owned parameter", `{"left":{"indicator":{"name":"rsi","interval":"1day","outputsize":3}},"op":"lt","right":{"value":30}}`, "condition.left.indicator.outputsize: the engine sets outputsize itself", nil},
+		{"engine-owned text parameter", `{"left":{"indicator":{"name":"sma","interval":"1day","timezone":"Asia/Dubai"}},"op":"lt","right":{"value":30}}`, "condition.left.indicator.timezone: the engine sets timezone itself", nil},
 		{"unknown output on 1day", `{"left":{"indicator":{"name":"macd","interval":"1day","output":"nope"}},"op":"gt","right":{"value":0}}`, "condition.left.indicator.output: macd has outputs macd, macd_signal, macd_hist", nil},
 		{"unknown output on stream", `{"left":{"indicator":{"name":"bbands","interval":"5min","output":"top"}},"op":"gt","right":{"value":0}}`, "condition.left.indicator.output: bbands has outputs upper_band, middle_band, lower_band", nil},
 	}
