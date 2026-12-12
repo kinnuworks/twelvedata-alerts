@@ -1,0 +1,65 @@
+# TWELVEDATA_API_KEY=... python3 evals/accuracy.py --url https://tripwire-alerts-production.up.railway.app ; live engine at c3f048f (booted 14:32:16 UTC), run 12 Dec 2026 ~14:34 UTC; candles built from live WebSocket ticks, 1min, 5min and 1h
+created 3 rules for accuracy-1797085984; waiting 75 s for warm-ups
+symbol    indicator                                        engine            api   diff %
+BTC/USD   sma(1min,time_period=20)                   48090.982500   48090.983000   0.0000
+ETH/USD   sma(1min,time_period=20)                    1473.366000    1473.366000   0.0000
+BTC/USD   ema(1min,time_period=20)                   48082.590086   48082.591040   0.0000
+ETH/USD   ema(1min,time_period=20)                    1473.138709    1473.138710   0.0000
+BTC/USD   rsi(1min,time_period=14)                      52.588184      52.589320   0.0022
+ETH/USD   rsi(1min,time_period=14)                      52.241145      52.241150   0.0000
+BTC/USD   macd(1min).macd                               46.371890      46.372690   0.0017
+BTC/USD   macd(1min).macd_signal                        52.285770      52.285930   0.0003
+BTC/USD   macd(1min).macd_hist                          -5.913880      -5.913240   0.0108
+ETH/USD   macd(1min).macd                                0.809850       0.809850   0.0000
+ETH/USD   macd(1min).macd_signal                         0.914736       0.914736   0.0000
+ETH/USD   macd(1min).macd_hist                          -0.104886      -0.104886   0.0000
+BTC/USD   bbands(1min,time_period=20).upper_band     48204.204003   48204.204330   0.0000
+BTC/USD   bbands(1min,time_period=20).middle_band    48090.982500   48090.983000   0.0000
+BTC/USD   bbands(1min,time_period=20).lower_band     47977.760997   47977.761670   0.0000
+ETH/USD   bbands(1min,time_period=20).upper_band      1475.698247    1475.698250   0.0000
+ETH/USD   bbands(1min,time_period=20).middle_band     1473.366000    1473.366000   0.0000
+ETH/USD   bbands(1min,time_period=20).lower_band      1471.033753    1471.033753   0.0000
+BTC/USD   roc(1min,time_period=9)                       -0.095538      -0.095518   0.0218
+ETH/USD   roc(1min,time_period=9)                       -0.034606      -0.034606   0.0000
+BTC/USD   sma(5min,time_period=20)                   47862.695500   47862.695500   0.0000
+ETH/USD   sma(5min,time_period=20)                    1468.722500    1468.722500   0.0000
+BTC/USD   ema(5min,time_period=20)                   47894.524371   47894.524370   0.0000
+ETH/USD   ema(5min,time_period=20)                    1469.228501    1469.228500   0.0000
+BTC/USD   rsi(5min,time_period=14)                      73.871232      73.871230   0.0000
+ETH/USD   rsi(5min,time_period=14)                      69.999138      69.999140   0.0000
+BTC/USD   macd(5min).macd                               95.868592      95.868590   0.0000
+BTC/USD   macd(5min).macd_signal                        64.531091      64.531090   0.0000
+BTC/USD   macd(5min).macd_hist                          31.337502      31.337500   0.0000
+ETH/USD   macd(5min).macd                                2.152751       2.152750   0.0000
+ETH/USD   macd(5min).macd_signal                         1.591425       1.591420   0.0003
+ETH/USD   macd(5min).macd_hist                           0.561326       0.561326   0.0000
+BTC/USD   bbands(5min,time_period=20).upper_band     48116.590460   48116.590460   0.0000
+BTC/USD   bbands(5min,time_period=20).middle_band    47862.695500   47862.695500   0.0000
+BTC/USD   bbands(5min,time_period=20).lower_band     47608.800540   47608.800540   0.0000
+ETH/USD   bbands(5min,time_period=20).upper_band      1473.980351    1473.980350   0.0000
+ETH/USD   bbands(5min,time_period=20).middle_band     1468.722500    1468.722500   0.0000
+ETH/USD   bbands(5min,time_period=20).lower_band      1463.464649    1463.464650   0.0000
+BTC/USD   roc(5min,time_period=9)                        0.581095       0.581095   0.0000
+ETH/USD   roc(5min,time_period=9)                        0.370433       0.370433   0.0000
+BTC/USD   sma(1h,time_period=20)                     47316.174000   47316.174000   0.0000
+ETH/USD   sma(1h,time_period=20)                      1455.804500    1455.804500   0.0000
+BTC/USD   ema(1h,time_period=20)                     47421.327695   47421.327690   0.0000
+ETH/USD   ema(1h,time_period=20)                      1458.504306    1458.504310   0.0000
+BTC/USD   rsi(1h,time_period=14)                        62.535453      62.535450   0.0000
+ETH/USD   rsi(1h,time_period=14)                        60.598207      60.598210   0.0000
+BTC/USD   macd(1h).macd                                194.139478     194.139480   0.0000
+BTC/USD   macd(1h).macd_signal                         129.813966     129.813970   0.0000
+BTC/USD   macd(1h).macd_hist                            64.325512      64.325510   0.0000
+ETH/USD   macd(1h).macd                                  4.033509       4.033509   0.0000
+ETH/USD   macd(1h).macd_signal                           2.469146       2.469150   0.0002
+ETH/USD   macd(1h).macd_hist                             1.564363       1.564360   0.0002
+BTC/USD   bbands(1h,time_period=20).upper_band       48126.423509   48126.423510   0.0000
+BTC/USD   bbands(1h,time_period=20).middle_band      47316.174000   47316.174000   0.0000
+BTC/USD   bbands(1h,time_period=20).lower_band       46505.924491   46505.924490   0.0000
+ETH/USD   bbands(1h,time_period=20).upper_band        1473.192686    1473.192690   0.0000
+ETH/USD   bbands(1h,time_period=20).middle_band       1455.804500    1455.804500   0.0000
+ETH/USD   bbands(1h,time_period=20).lower_band        1438.416314    1438.416310   0.0000
+BTC/USD   roc(1h,time_period=9)                          0.563433       0.563433   0.0000
+ETH/USD   roc(1h,time_period=9)                          0.561017       0.561017   0.0000
+
+compared 60 values, 0 missing; worst relative difference 0.0022% (spec: within 0.5%)
