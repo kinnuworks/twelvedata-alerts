@@ -18,7 +18,9 @@ import (
 // Rules created in a burst are first checked together, in batched calls, not one symbol at a time.
 func TestNewRulesAreFetchedInBatches(t *testing.T) {
 	prev := KickDelay
-	KickDelay = 50 * time.Millisecond
+	// Long enough that all seven Adds land inside one window even under -race on a slow CI
+	// runner (50 ms was not: CI saw two windows, 4 calls).
+	KickDelay = 500 * time.Millisecond
 	defer func() { KickDelay = prev }()
 	snap := load[snapshot](t, "../../evals/public_candles.json")
 	var calls atomic.Int64
