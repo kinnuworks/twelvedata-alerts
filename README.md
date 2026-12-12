@@ -87,10 +87,12 @@ The daily runner works out when each symbol's next candle can close (midnight UT
 | `DELETE /users/{user_id}/rules/{rule_id}` | delete a rule (its alerts stay) |
 | `GET /users/{user_id}/alerts?since=` | alerts detected at or after `since`, oldest first |
 | `GET /users/{user_id}/rules/{rule_id}/backtest?days=30` | what would have fired over the last N trading days |
+| `POST /users/{user_id}/backtest?days=30` | the same backtest for a rule that isn't saved: send the create body, nothing is saved |
 | `GET /users/{user_id}/rules/{rule_id}/status` | the rule's live values: per symbol, each comparison's left and right value and whether it holds |
 | `GET /users/{user_id}/alerts/stream` | server-sent events: each alert the moment it is stored (`since` or `Last-Event-ID` to resume) |
 | `POST /eval/ticks` | feed ticks for `EVAL:` symbols through the stream path (open, as the organisers decided; set `EVAL_TOKEN` to require a Bearer token) |
-| `GET /stats` | engine counters: p50/p99 tick latency, restarts, duplicates blocked, credits this minute, stream state |
+| `GET /stats` | engine counters: p50/p99 latency of live stream ticks, restarts, repeats refused (`duplicates_blocked`), credits this minute, stream state |
+| `GET /health` | liveness and the build's commit (`version`) |
 | `GET /openapi.json` | the full schema, generated from the same registries the engine validates with |
 
 ```json
