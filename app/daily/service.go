@@ -51,6 +51,11 @@ func (s *Service) Backtest(ctx context.Context, r *rule.Rule, days int) (Result,
 		}
 	}
 	ctx = twelvedata.WithPriority(ctx)
+	needs := make([]Need, 0, len(r.Symbols))
+	for _, sym := range r.Symbols {
+		needs = append(needs, Need{Rule: r, Symbol: sym})
+	}
+	s.data.Prefetch(ctx, needs)
 	type out struct {
 		fired  []Fired
 		err    error

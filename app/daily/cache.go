@@ -61,6 +61,34 @@ func (c *cache[T]) get(ctx context.Context, key string, fetch func(context.Conte
 	}
 }
 
+// fresh reports whether key holds a good value that is still in date, or a fetch in flight.
+func (c *cache[T]) fresh(key string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	e, ok := c.data[key]
+	if !ok {
+		return false
+	}
+	select {
+	case <-e.done:
+		return e.err == nil && c.now().Sub(e.at) <= c.ttl
+	default:
+		return true
+	}
+}
+
+// put stores a value fetched elsewhere (a batch call).
+func (c *cache[T]) put(key string, val T) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if len(c.data) >= c.max {
+		c.evict()
+	}
+	e := &entry[T]{done: make(chan struct{}), val: val, at: c.now()}
+	close(e.done)
+	c.data[key] = e
+}
+
 // evict drops finished entries that are past their time, or everything finished if none are.
 func (c *cache[T]) evict() {
 	now := c.now()

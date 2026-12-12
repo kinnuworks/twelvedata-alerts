@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -29,6 +31,7 @@ type Data struct {
 	docs   *cache[any]
 	kinds  sync.Map // symbol -> instrument type from /time_series meta, e.g. "ETF"
 	now    func() time.Time
+	log    *slog.Logger
 }
 
 // fundsLack lists, per fundamentals endpoint, what a fund lacks: the spec's "earnings for an ETF"
@@ -49,6 +52,7 @@ func NewData(client *twelvedata.Client) *Data {
 		inds:   newCache[map[string]map[string]float64](10*time.Minute, 50000),
 		docs:   newCache[any](6*time.Hour, 50000),
 		now:    time.Now,
+		log:    slog.Default(),
 	}
 }
 
@@ -64,16 +68,21 @@ func (d *Data) Bars(ctx context.Context, symbol string) ([]Bar, error) {
 		if err != nil {
 			return nil, err
 		}
-		d.kinds.Store(symbol, s.Type)
-		out := make([]Bar, 0, len(s.Bars))
-		for _, b := range s.Bars {
-			out = append(out, Bar{Date: b.Date[:min(10, len(b.Date))], Close: b.Close})
-		}
-		if n := len(out); n > 0 && d.isOpen(out[n-1].Date, symbol, s.Timezone) {
-			out = out[:n-1]
-		}
-		return out, nil
+		return d.toBars(symbol, s), nil
 	})
+}
+
+// toBars turns a /time_series answer into closed daily candles and notes the instrument type.
+func (d *Data) toBars(symbol string, s twelvedata.Series) []Bar {
+	d.kinds.Store(symbol, s.Type)
+	out := make([]Bar, 0, len(s.Bars))
+	for _, b := range s.Bars {
+		out = append(out, Bar{Date: b.Date[:min(10, len(b.Date))], Close: b.Close})
+	}
+	if n := len(out); n > 0 && d.isOpen(out[n-1].Date, symbol, s.Timezone) {
+		out = out[:n-1]
+	}
+	return out
 }
 
 // isOpen reports whether the candle dated date is still forming.
@@ -102,12 +111,86 @@ func (d *Data) Indicator(ctx context.Context, symbol string, ind rule.Indicator)
 		if err != nil {
 			return nil, err
 		}
-		out := make(map[string]map[string]float64, len(pts))
-		for _, p := range pts {
-			out[p.Date[:min(10, len(p.Date))]] = p.Values
-		}
-		return out, nil
+		return byDate(pts), nil
 	})
+}
+
+func byDate(pts []twelvedata.Point) map[string]map[string]float64 {
+	out := make(map[string]map[string]float64, len(pts))
+	for _, p := range pts {
+		out[p.Date[:min(10, len(p.Date))]] = p.Values
+	}
+	return out
+}
+
+// Need is one rule on one symbol, for Prefetch.
+type Need struct {
+	Rule   *rule.Rule
+	Symbol string
+}
+
+// Prefetch loads, in as few calls as it can, the daily candles and indicators these rules need
+// and the cache lacks: one call carries up to twelvedata.MaxBatch symbols for one credit. What a
+// batch can't serve (a symbol's own error) is left for the single fetch, which reports it.
+func (d *Data) Prefetch(ctx context.Context, needs []Need) {
+	bars := map[string]bool{}
+	type group struct {
+		ind     rule.Indicator
+		symbols map[string]bool
+	}
+	inds := map[string]*group{}
+	for _, n := range needs {
+		if !d.bars.fresh("bars|" + n.Symbol) {
+			bars[n.Symbol] = true
+		}
+		for _, ind := range n.Rule.Indicators() {
+			if !ind.Daily() || d.inds.fresh("ind|"+n.Symbol+"|"+ind.SeriesKey()) {
+				continue
+			}
+			g := inds[ind.SeriesKey()]
+			if g == nil {
+				g = &group{ind: ind, symbols: map[string]bool{}}
+				inds[ind.SeriesKey()] = g
+			}
+			g.symbols[n.Symbol] = true
+		}
+	}
+	if len(bars) > 1 {
+		syms := sorted(bars)
+		bodies, _, err := d.client.Batch(ctx, "time_series", syms, twelvedata.SeriesParams(rule.DailyInterval, History))
+		if err != nil {
+			d.log.Warn("batch daily candles", "symbols", len(syms), "err", err)
+		}
+		for sym, body := range bodies {
+			if s, err := twelvedata.ParseSeries(sym, body); err == nil {
+				d.bars.put("bars|"+sym, d.toBars(sym, s))
+			}
+		}
+	}
+	for key, g := range inds {
+		if len(g.symbols) < 2 {
+			continue
+		}
+		syms := sorted(g.symbols)
+		bodies, _, err := d.client.Batch(ctx, g.ind.Name, syms, twelvedata.IndicatorParams(rule.DailyInterval, History, g.ind.QueryParams()))
+		if err != nil {
+			d.log.Warn("batch daily indicator", "indicator", key, "symbols", len(syms), "err", err)
+		}
+		for sym, body := range bodies {
+			if pts, err := twelvedata.ParsePoints(g.ind.Name, sym, body); err == nil {
+				d.inds.put("ind|"+sym+"|"+key, byDate(pts))
+			}
+		}
+	}
+}
+
+func sorted(set map[string]bool) []string {
+	out := make([]string, 0, len(set))
+	for k := range set {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
 }
 
 // Document returns an endpoint's response for a symbol (fundamentals), refreshed at least daily.

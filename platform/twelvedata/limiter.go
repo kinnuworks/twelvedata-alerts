@@ -68,6 +68,17 @@ func (l *Limiter) Exhaust() {
 	l.used = l.perMinute
 }
 
+// Observe takes the server's own count of the minute's credits (the api-credits-used header).
+// Other processes may share the key, so the larger count wins.
+func (l *Limiter) Observe(used int) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if m := l.now().Unix() / 60; m != l.minute {
+		l.minute, l.used = m, 0
+	}
+	l.used = max(l.used, used)
+}
+
 // Stats reports credits used this minute and since start.
 func (l *Limiter) Stats() (thisMinute int, total int64, perMinute int) {
 	l.mu.Lock()

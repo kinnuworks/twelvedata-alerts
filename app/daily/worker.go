@@ -104,7 +104,7 @@ func (w *Runner) Run(ctx context.Context, workers int) {
 			}
 		}()
 	}
-	w.sweep()
+	w.sweep(ctx)
 	t := time.NewTicker(time.Minute)
 	defer t.Stop()
 	for {
@@ -112,13 +112,13 @@ func (w *Runner) Run(ctx context.Context, workers int) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			w.sweep()
+			w.sweep(ctx)
 		}
 	}
 }
 
 // sweep queues every rule and symbol whose next candle may have closed.
-func (w *Runner) sweep() {
+func (w *Runner) sweep(ctx context.Context) {
 	now := w.now()
 	w.mu.Lock()
 	var due []job
@@ -134,6 +134,12 @@ func (w *Runner) sweep() {
 		}
 	}
 	w.mu.Unlock()
+	// One batched fetch for everything due, so thousands of instruments cost tens of credits.
+	needs := make([]Need, 0, len(due))
+	for _, j := range due {
+		needs = append(needs, Need{Rule: j.r, Symbol: j.sym})
+	}
+	w.data.Prefetch(ctx, needs)
 	for _, j := range due {
 		w.enqueue(j)
 	}
