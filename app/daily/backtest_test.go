@@ -69,6 +69,11 @@ func fakeTwelveData(t *testing.T, snap snapshot, today string, calls *atomic.Int
 				_ = json.NewEncoder(w).Encode(e)
 				return
 			}
+			// Like the real API, /earnings answers for an ETF too (with rows the spec says to ignore).
+			if sym == "SPY" {
+				_ = json.NewEncoder(w).Encode(snap.Earnings["AAPL"])
+				return
+			}
 			w.WriteHeader(http.StatusNotFound)
 			_, _ = io.WriteString(w, `{"code":404,"message":"not found","status":"error"}`)
 			return
@@ -78,9 +83,12 @@ func fakeTwelveData(t *testing.T, snap snapshot, today string, calls *atomic.Int
 			_, _ = io.WriteString(w, `{"code":400,"message":"symbol not found","status":"error"}`)
 			return
 		}
-		tz := "America/New_York"
+		tz, typ := "America/New_York", "Common Stock"
+		if sym == "SPY" {
+			typ = "ETF"
+		}
 		if strings.Contains(sym, "/") {
-			tz = "UTC"
+			tz, typ = "UTC", "Digital Currency"
 			rows = append(append([]candle{}, rows...), candle{Date: today, Close: rows[len(rows)-1].Close * 1.5, RSI: 99, SMA: 1})
 		}
 		values := []map[string]string{}
@@ -98,7 +106,7 @@ func fakeTwelveData(t *testing.T, snap snapshot, today string, calls *atomic.Int
 			}
 			values = append(values, v)
 		}
-		_ = json.NewEncoder(w).Encode(map[string]any{"meta": map[string]string{"symbol": sym, "exchange_timezone": tz}, "values": values, "status": "ok"})
+		_ = json.NewEncoder(w).Encode(map[string]any{"meta": map[string]string{"symbol": sym, "exchange_timezone": tz, "type": typ}, "values": values, "status": "ok"})
 	}))
 }
 
