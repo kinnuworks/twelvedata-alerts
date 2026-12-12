@@ -1,0 +1,9 @@
+# python3 newscheck (a news rule on NVDA and AAPL for a new trader id, created after other rules had handled NVDA's items), watched 4 minutes; live engine at ce14191; 12 Dec 2026 ~13:22 UTC
+rule r_01a26a6a-86f5-7e18-b4cb-88ba16f8145f user newscheck-81695
+t=0s alerts=0
+t=30s alerts=0
+t=60s alerts=0
+t=90s alerts=2
+t=120s alerts=2
+distinct items 2 of 2 symbols ['NVDA']
+deleted
