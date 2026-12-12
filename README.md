@@ -6,7 +6,7 @@ An alert engine for Twelve Data. Traders and AI agents describe market events as
 
 **Live:** https://tripwire-alerts-production.up.railway.app (UI at `/`, API description at [`/openapi.json`](https://tripwire-alerts-production.up.railway.app/openapi.json), counters at [`/stats`](https://tripwire-alerts-production.up.railway.app/stats))
 
-**Try it in 30 seconds:** open the live URL. It opens on the trader `demo-desk`, whose rules (BTC and ETH momentum on 1-minute candles, a crypto MACD flip, a EUR/USD band break, oversold big tech on daily candles, earnings beats, fresh news) are watching the market now; their alerts appear as they fire, and each rule card shows how close its condition is. `go run . demo --url <engine>` gives any engine the same trader, and with `DEMO_USER=demo-desk` set the engine puts back any of its rules that someone deleted, every 10 minutes (the API is public, as the organisers decided).
+**Try it in 30 seconds:** open the live URL. It opens on the trader `demo-desk`, whose rules (BTC and ETH momentum on 1-minute candles, a crypto MACD flip, a EUR/USD band break, oversold big tech on daily candles, earnings beats, fresh news) are watching the market now; their alerts appear as they fire, and each rule card shows how close its condition is.
 
 ## Run it
 
@@ -16,9 +16,11 @@ export TWELVEDATA_API_KEY=...   # REST and WebSocket
 go run . serve                  # :8080, SQLite at data/tripwire.db (DB_PATH)
 ```
 
+`go run . demo --url <engine>` gives any engine the same showcase trader. The API is public, as the organisers decided, so anyone can delete those rules: with `DEMO_USER=demo-desk` set, the engine puts back any that are missing every 10 minutes.
+
 Or `docker build -t tripwire . && docker run -p 8080:8080 -v $PWD/data:/data -e TWELVEDATA_API_KEY tripwire`. In the container the engine runs under a small relaunch loop (`entrypoint.sh`), so `pkill -9 tripwire` inside it kills the engine for real and it comes back about a tenth of a second later: 119 to 122 ms from the kill to a healthy `/health`, over 5 kills on a laptop with an empty database.
 
-Checks: `./check.sh` (gofmt, go vet, golangci-lint, `go test -race ./...`), and the organiser's evals: `python3 evals/run_evals.py --url <engine>`. Load: `go run . loadtest --url <engine> --users 300 --rules 10 --symbols 500`.
+Checks: `gofmt -l . && go vet ./... && golangci-lint run && go test -race ./...` (CI runs the same on every push, `.github/workflows/ci.yml`), and the organiser's evals: `python3 evals/run_evals.py --url <engine>`. Load: `go run . loadtest --url <engine> --users 300 --rules 10 --symbols 500`.
 
 ## Levels
 
