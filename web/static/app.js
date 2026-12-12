@@ -598,7 +598,7 @@ function renderRules() {
 function renderEmpty() {
   return h('div', { class: 'state-box empty' },
     h('h3', {}, 'No rules yet'),
-    h('p', {}, 'Pick a template or write one.'),
+    h('p', {}, 'Pick a template or write one: it backtests before you save.'),
     h('ul', { class: 'templates' }, TEMPLATES.map(t => h('li', {},
       h('button', { type: 'button', class: 'tpl-card', id: 'tpl-' + t.id, onclick: () => openBuilder(t.spec, { title: 'New rule from template' }) },
         h('strong', {}, t.label), h('span', { class: 'muted' }, t.desc),
