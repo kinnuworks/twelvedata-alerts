@@ -27,7 +27,10 @@ type harness struct {
 }
 
 // start boots an engine on the database at path, restoring whatever is stored there.
-func start(t *testing.T, path string) *harness {
+func start(t *testing.T, path string) *harness { return startWith(t, path, nil) }
+
+// startWith boots an engine whose live symbols warm up from hist.
+func startWith(t *testing.T, path string, hist History) *harness {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	d, err := db.Open(ctx, path)
@@ -35,7 +38,7 @@ func start(t *testing.T, path string) *harness {
 		t.Fatal(err)
 	}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	eng := NewService(log, NewRepository(d), nil, nil)
+	eng := NewService(log, NewRepository(d), hist, nil)
 	repo := rule.NewRepository(d)
 	h := &harness{t: t, db: d, engine: eng, alerts: alert.NewRepository(d), cancel: cancel, done: make(chan struct{}),
 		rules: rule.NewService(repo, map[rule.Mode]rule.Runner{rule.ModeStream: eng})}
