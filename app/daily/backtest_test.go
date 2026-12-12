@@ -59,29 +59,21 @@ func load[T any](t *testing.T, path string) T {
 // fakeTwelveData serves /time_series, /rsi, /sma and /earnings from the snapshot. It adds a still-open
 // candle for today on 24-hour symbols, which a backtest must ignore.
 func fakeTwelveData(t *testing.T, snap snapshot, today string, calls *atomic.Int64) *httptest.Server {
-	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		calls.Add(1)
-		sym := r.URL.Query().Get("symbol")
-		rows, ok := snap.Candles[sym]
-		path := strings.Trim(r.URL.Path, "/")
+	// one answers for a single symbol, as the API does: a status and a JSON body.
+	one := func(path, sym string) (int, any) {
 		if path == "earnings" {
 			if e, ok := snap.Earnings[sym]; ok {
-				_ = json.NewEncoder(w).Encode(e)
-				return
+				return http.StatusOK, e
 			}
 			// Like the real API, /earnings answers for an ETF too (with rows the spec says to ignore).
 			if sym == "SPY" {
-				_ = json.NewEncoder(w).Encode(snap.Earnings["AAPL"])
-				return
+				return http.StatusOK, snap.Earnings["AAPL"]
 			}
-			w.WriteHeader(http.StatusNotFound)
-			_, _ = io.WriteString(w, `{"code":404,"message":"not found","status":"error"}`)
-			return
+			return http.StatusNotFound, map[string]any{"code": 404, "message": "not found", "status": "error"}
 		}
+		rows, ok := snap.Candles[sym]
 		if !ok {
-			w.WriteHeader(http.StatusBadRequest)
-			_, _ = io.WriteString(w, `{"code":400,"message":"symbol not found","status":"error"}`)
-			return
+			return http.StatusBadRequest, map[string]any{"code": 400, "message": "symbol not found", "status": "error"}
 		}
 		tz, typ := "America/New_York", "Common Stock"
 		if sym == "SPY" {
@@ -106,7 +98,24 @@ func fakeTwelveData(t *testing.T, snap snapshot, today string, calls *atomic.Int
 			}
 			values = append(values, v)
 		}
-		_ = json.NewEncoder(w).Encode(map[string]any{"meta": map[string]string{"symbol": sym, "exchange_timezone": tz, "type": typ}, "values": values, "status": "ok"})
+		return http.StatusOK, map[string]any{"meta": map[string]string{"symbol": sym, "exchange_timezone": tz, "type": typ}, "values": values, "status": "ok"}
+	}
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		path := strings.Trim(r.URL.Path, "/")
+		syms := strings.Split(r.URL.Query().Get("symbol"), ",")
+		if len(syms) == 1 {
+			code, body := one(path, syms[0])
+			w.WriteHeader(code)
+			_ = json.NewEncoder(w).Encode(body)
+			return
+		}
+		// A batch: one answer per symbol, keyed by symbol, each with its own status. One credit.
+		all := map[string]any{}
+		for _, sym := range syms {
+			_, all[sym] = one(path, sym)
+		}
+		_ = json.NewEncoder(w).Encode(all)
 	}))
 }
 
@@ -156,5 +165,32 @@ func TestPublicDailyCases(t *testing.T) {
 	}
 	if calls.Load() != before {
 		t.Fatalf("a repeated backtest spent %d credits; want 0 (cached)", calls.Load()-before)
+	}
+}
+
+// A backtest over many symbols spends one credit per endpoint, not one per symbol.
+func TestBacktestBatchesSymbols(t *testing.T) {
+	snap := load[snapshot](t, "../../evals/public_candles.json")
+	var calls atomic.Int64
+	srv := fakeTwelveData(t, snap, "2026-12-12", &calls)
+	defer srv.Close()
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	data := NewData(twelvedata.NewClient(srv.URL, "test", twelvedata.NewLimiter(610), log))
+	data.now = func() time.Time { return time.Date(2026, 12, 12, 10, 0, 0, 0, time.UTC) }
+	syms := []string{"AAPL", "MSFT", "SPY", "BTC/USD", "ETH/USD", "EUR/USD", "GBP/USD", "NOPE"}
+	r, err := rule.Compile(rule.Spec{Symbols: syms, Condition: json.RawMessage(`{"left":{"indicator":{"name":"rsi","interval":"1day","time_period":14}},"op":"lt","right":{"value":30}}`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := NewService(data).Backtest(context.Background(), r, 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// One batch for candles, one for RSI; NOPE fails alone and is retried once on its own.
+	if n := calls.Load(); n != 3 {
+		t.Fatalf("%d calls, want 3", n)
+	}
+	if len(res.Errors) != 1 || !strings.Contains(res.Errors[0], "NOPE") {
+		t.Fatalf("errors %v", res.Errors)
 	}
 }
