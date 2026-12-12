@@ -139,7 +139,11 @@ To add an operand, write one `operand_x.go` that registers a parser and resolves
 
 On live data the engine builds 1-minute candles from the WebSocket's ticks. For some symbols (ETH/USD on 12 Dec) such a candle can close at a different price than the API's own 1-minute candle, and the 1-minute indicator then follows the candle the engine saw. Given the same candles, every value matches the API (Level 4 above).
 
+A backtest reads `field` values from each fundamentals document as the API serves it today, on every day of the window: the API gives fundamentals as a current document, not a history by date. So a backtest of an earnings rule shows what today's report would have done on those days. Live checks read the document fresh at most a day old, as Level 7 asks.
+
 ## Checks
+
+Raw output of each live run, with the command and the engine's version at the top: [`evals/runs/`](evals/runs/) (Level 3 restart, Level 4 same candles, Level 5 load, Level 7 credits, Level 8 news) and [`evals/own/runs/`](evals/own/runs/) (daily rules against an independent reference).
 
 - `go test -race ./...`: every route has HTTP tests on a real SQLite file; the organiser's public daily and fundamentals cases run offline against their candle snapshot; engine tests cover restarts, deletes during firing, warm-up gaps and concurrent ticks.
 - `go test -fuzz FuzzCompile ./app/rule`: 2,306,739 random rule bodies in 61 s, no panic, every rejection a 400 with a JSON path.
