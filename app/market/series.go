@@ -12,6 +12,10 @@ type Tick struct {
 	Symbol string    `json:"symbol"`
 	Price  float64   `json:"price"`
 	Time   time.Time `json:"timestamp"`
+	// Arrived is when a WebSocket price reached the engine. The feed stamps prices with the
+	// quote's minute, which places them in candles; Arrived is the tick's time for its alerts.
+	// Zero for eval ticks, whose timestamps are exact.
+	Arrived time.Time `json:"-"`
 }
 
 // symbol is everything the engine knows about one symbol.

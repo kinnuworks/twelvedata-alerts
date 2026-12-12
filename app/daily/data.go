@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	"tripwire/app/rule"
@@ -26,7 +27,18 @@ type Data struct {
 	bars   *cache[[]Bar]
 	inds   *cache[map[string]map[string]float64]
 	docs   *cache[any]
+	kinds  sync.Map // symbol -> instrument type from /time_series meta, e.g. "ETF"
 	now    func() time.Time
+}
+
+// fundsLack lists, per fundamentals endpoint, what a fund lacks: the spec's "earnings for an ETF"
+// has no path, even though the API answers /earnings for some ETFs.
+var fundsLack = map[string]bool{"earnings": true}
+
+// isFund reports whether the API's instrument type is a fund rather than a company.
+func isFund(kind string) bool {
+	k := strings.ToLower(kind)
+	return strings.Contains(k, "etf") || strings.Contains(k, "fund") || strings.Contains(k, "etn")
 }
 
 // NewData returns the daily data source.
@@ -52,6 +64,7 @@ func (d *Data) Bars(ctx context.Context, symbol string) ([]Bar, error) {
 		if err != nil {
 			return nil, err
 		}
+		d.kinds.Store(symbol, s.Type)
 		out := make([]Bar, 0, len(s.Bars))
 		for _, b := range s.Bars {
 			out = append(out, Bar{Date: b.Date[:min(10, len(b.Date))], Close: b.Close})
@@ -194,8 +207,13 @@ func (d *Data) load(ctx context.Context, r *rule.Rule, symbol string) (*symbolDa
 		}
 		sd.env.inds[ind.SeriesKey()] = vals
 	}
+	kind, _ := d.kinds.Load(symbol)
 	for _, f := range r.Fields() {
 		if _, ok := sd.env.docs[f.Endpoint]; ok {
+			continue
+		}
+		if k, _ := kind.(string); fundsLack[f.Endpoint] && isFund(k) {
+			sd.env.docs[f.Endpoint] = nil // no path: every comparison with it is false
 			continue
 		}
 		doc, err := d.Document(ctx, f.Endpoint, symbol)

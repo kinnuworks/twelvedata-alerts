@@ -25,7 +25,7 @@ Checks: `./check.sh` (gofmt, go vet, golangci-lint, `go test -race ./...`), and 
 | 3 Restart: rules, alerts and stream survive `kill -9` | built; tested locally with `kill -9` |
 | 4 Indicators on the stream: candles from ticks, incremental `sma` `ema` `rsi` `macd` `bbands` `roc`, warm-up from `/time_series` | built; comparison with the API's values pending |
 | 5 Stream at scale: per-symbol rule index, bounded memory, sub-second latency | built; load test below |
-| 6 Fundamentals in daily rules (`field`, any endpoint) | built; all 3 public fundamentals cases pass |
+| 6 Fundamentals in daily rules (`field`, any endpoint); `earnings` on an ETF or fund counts as a missing path, as the spec says, even where the API returns rows | built; all 3 public fundamentals cases pass offline |
 | 7 Thousands of instruments under the credit limit, 429 waits for the next minute | built |
 | 8 Earnings through `field`, and news alerts once per item | built; tested with a fake feed |
 | 9 Trader UI | in progress |
@@ -35,6 +35,8 @@ Checks: `./check.sh` (gofmt, go vet, golangci-lint, `go test -race ./...`), and 
 Every tick, from the WebSocket or from `POST /eval/ticks`, goes through one function, `market.Service.apply`, on one goroutine that owns all engine state. The engine keeps a map from symbol to the rules that watch it (`bySymbol`), so a tick touches only its own symbol's rules and never scans the rest. The same tick first rolls that symbol's candles: a candle closes when the first tick of the next interval arrives, and its close feeds the indicators. Each indicator is computed once per (symbol, interval, name, parameters) and shared by every rule that reads it. Memory per indicator is fixed by its period (ring buffers), and series nobody reads are dropped when their last rule goes.
 
 Rules are trees of `all`, `any` and comparisons. Each comparison keeps its previous left and right values per symbol, so `crosses_above` is true only when the previous evaluation had `left <= right` and this one has `left > right`. Every node is evaluated on every tick, with no short-circuiting, so a crossing inside an `any` never misses a tick. A missing value (an indicator still warming up, a `field` path that doesn't exist) makes the comparison false and clears its previous value.
+
+Twelve Data's WebSocket stamps each price with the minute of the quote (a price that arrives at 09:57:38 says 09:57:00). The engine uses that stamp to place the price in its candles, so they line up with the API's, and uses the moment the price arrived as the alert's `triggered_at`. `detected_at` minus `triggered_at` is then the time the engine itself took.
 
 Daily rules (any `1day` indicator or `field`) run on closed daily candles instead: once when created, then once per newly closed candle per symbol. News rules run once per fresh news item.
 

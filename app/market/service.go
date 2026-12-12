@@ -399,6 +399,7 @@ func (s *Service) liveTick(ctx context.Context, t Tick) {
 	if t.Time.After(received) {
 		t.Time = received // the stream's clock may run ahead of ours; never trigger after detection
 	}
+	t.Arrived = received
 	alerts, states := s.apply(t, false)
 	if len(alerts) > 0 || len(states) > 0 {
 		if _, err := s.repo.Commit(ctx, nil, alerts, states); err != nil {
@@ -426,6 +427,10 @@ func (s *Service) apply(t Tick, replay bool) ([]alert.Alert, []StateRow) {
 	}
 	e := env{sy}
 	now := s.now().UTC()
+	at := t.Time
+	if !t.Arrived.IsZero() {
+		at = t.Arrived
+	}
 	var alerts []alert.Alert
 	var states []StateRow
 	ids := make([]string, 0, len(rules))
@@ -447,7 +452,7 @@ func (s *Service) apply(t Tick, replay bool) ([]alert.Alert, []StateRow) {
 		if fired {
 			alerts = append(alerts, alert.Alert{
 				ID: newAlertID(), UserID: r.UserID, RuleID: id, Symbol: symbolAsWritten(r, k), Seq: st.Fires,
-				TriggeredAt: t.Time, DetectedAt: now, Values: vals,
+				TriggeredAt: at, DetectedAt: now, Values: vals,
 			})
 		}
 	}
