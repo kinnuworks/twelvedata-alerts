@@ -63,6 +63,13 @@ func Spec() m {
 				"parameters":  []m{userParam, ruleParam, {"name": "days", "in": "query", "schema": m{"type": "integer", "minimum": 1, "default": 30}}},
 				"responses":   m{"200": m{"description": "Firings", "content": m{"application/json": m{"schema": ref("Backtest")}}}, "400": errResp, "404": errResp},
 			}},
+			"/users/{user_id}/backtest": m{"post": m{
+				"summary": "Backtest a rule before saving it", "operationId": "backtestDraft",
+				"description": "Takes the same body as creating a rule, answers like the saved rule's backtest, and saves nothing.",
+				"parameters":  []m{userParam, {"name": "days", "in": "query", "schema": m{"type": "integer", "minimum": 1, "default": 30}}},
+				"requestBody": m{"required": true, "content": m{"application/json": m{"schema": ref("RuleSpec")}}},
+				"responses":   m{"200": m{"description": "Firings", "content": m{"application/json": m{"schema": ref("Backtest")}}}, "400": errResp},
+			}},
 			"/users/{user_id}/rules/{rule_id}/status": m{"get": m{
 				"summary": "The rule's live state: each comparison's current values and whether it holds", "operationId": "ruleStatus",
 				"description": "Per symbol: price, whether the rule is active, its firing count, and every comparison with left_value, right_value and holds. Stream rules read the engine's live candles; daily rules read the latest closed daily candle.",

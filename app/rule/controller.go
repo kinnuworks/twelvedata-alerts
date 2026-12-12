@@ -40,20 +40,30 @@ func toView(r *Rule) view {
 	return view{r.ID, r.Name, r.Symbols, r.Condition, r.Mode, r.CreatedAt.Format("2006-01-02T15:04:05.000Z07:00")}
 }
 
-func (ctl *Controller) create(c *gin.Context) {
+// ReadSpec reads a rule body, as POST /users/{user_id}/rules and POST /users/{user_id}/backtest
+// take it. On a bad body it answers 400 itself and returns false.
+func ReadSpec(c *gin.Context) (Spec, bool) {
+	var spec Spec
 	body, err := io.ReadAll(http.MaxBytesReader(c.Writer, c.Request.Body, 1<<20))
 	if err != nil {
 		httpx.Error(c, http.StatusBadRequest, "body: too large or unreadable (limit 1 MB)")
-		return
+		return spec, false
 	}
-	var spec Spec
 	dec := json.NewDecoder(strings.NewReader(string(body)))
 	if err := dec.Decode(&spec); err != nil {
 		httpx.Error(c, http.StatusBadRequest, "body: invalid JSON: "+err.Error()+`; send {"name": "...", "symbols": ["EUR/USD"], "condition": {...}}`)
-		return
+		return spec, false
 	}
 	if dec.More() {
 		httpx.Error(c, http.StatusBadRequest, "body: one JSON object expected")
+		return spec, false
+	}
+	return spec, true
+}
+
+func (ctl *Controller) create(c *gin.Context) {
+	spec, ok := ReadSpec(c)
+	if !ok {
 		return
 	}
 	r, err := ctl.svc.Create(c.Request.Context(), c.Param("user_id"), spec)
