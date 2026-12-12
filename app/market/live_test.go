@@ -103,3 +103,21 @@ func TestDeleteDuringTicksKeepsOtherAlerts(t *testing.T) {
 		t.Fatalf("user b got %d alerts, want 1", n)
 	}
 }
+
+// The WebSocket stamps prices with the quote's minute. The alert's triggered_at is the moment the
+// price arrived, so detection latency is what the engine adds, not the feed's rounding.
+func TestLiveAlertIsStampedWhenThePriceArrives(t *testing.T) {
+	h := start(t, filepath.Join(t.TempDir(), "l.db"))
+	defer h.stop()
+	h.rule("u", `{"left":{"price":{}},"op":"gt","right":{"value":0}}`, "BTC/USD")
+	stamp := time.Now().UTC().Truncate(time.Minute).Add(-time.Minute)
+	h.engine.OnStreamTick(Tick{Symbol: "BTC/USD", Price: 1, Time: stamp})
+	h.waitAlerts("u", 1)
+	got := h.fired("u")
+	if len(got) != 1 {
+		t.Fatalf("got %d alerts", len(got))
+	}
+	if lag := got[0].DetectedAt.Sub(got[0].TriggeredAt); lag < 0 || lag > time.Second {
+		t.Fatalf("triggered %v, detected %v: lag %v", got[0].TriggeredAt, got[0].DetectedAt, lag)
+	}
+}
