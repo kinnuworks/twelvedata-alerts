@@ -3,6 +3,7 @@ package market
 import (
 	"context"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -119,5 +120,57 @@ func TestLiveAlertIsStampedWhenThePriceArrives(t *testing.T) {
 	}
 	if lag := got[0].DetectedAt.Sub(got[0].TriggeredAt); lag < 0 || lag > time.Second {
 		t.Fatalf("triggered %v, detected %v: lag %v", got[0].TriggeredAt, got[0].DetectedAt, lag)
+	}
+}
+
+// laggingHistory first answers without the newest closed candle, as the API does in the first
+// ~30 s after a minute closes, then with it.
+type laggingHistory struct {
+	calls  atomic.Int32
+	closes []Close
+}
+
+func (l *laggingHistory) Closes(context.Context, string, string) ([]Close, error) {
+	if l.calls.Add(1) == 1 {
+		return l.closes[:len(l.closes)-1], nil
+	}
+	return l.closes, nil
+}
+
+// A warm-up that misses the candle just before the stream's first one waits for the API to
+// publish it, instead of leaving a gap in the indicator.
+func TestWarmUpWaitsForTheLatestClosedCandle(t *testing.T) {
+	prev := WarmUpRetry
+	WarmUpRetry = 20 * time.Millisecond
+	defer func() { WarmUpRetry = prev }()
+	now := time.Now().UTC()
+	open := now.Truncate(time.Minute)
+	// History: candles up to the one before the open candle, closes 1, 2, 3 ... 10.
+	closes := make([]Close, 10)
+	for i := range closes {
+		closes[i] = Close{Start: open.Add(time.Duration(i-10) * time.Minute), Value: float64(i + 1)}
+	}
+	hist := &laggingHistory{closes: closes}
+	h := startWith(t, filepath.Join(t.TempDir(), "g.db"), hist)
+	defer h.stop()
+	r := h.rule("u", `{"left":{"indicator":{"name":"sma","interval":"1min","time_period":3}},"op":"gt","right":{"value":0}}`, "BTC/USD")
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		h.engine.OnStreamTick(Tick{Symbol: "BTC/USD", Price: 100, Time: time.Now()})
+		st, err := h.engine.Status(context.Background(), r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c := st[0].Checks[0]; c.L != nil {
+			// SMA(3) of the last three closed candles 8, 9, 10 is 9; with the gap it would be 8.
+			if *c.L != 9 {
+				t.Fatalf("sma %v, want 9", *c.L)
+			}
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("indicator never warmed up")
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }
