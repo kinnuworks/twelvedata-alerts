@@ -8,6 +8,7 @@ import (
 	"math/rand/v2"
 	"net/http"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -17,11 +18,12 @@ import (
 func init() {
 	var url, token string
 	var users, rulesPerUser, symbols, ticks int
+	var keep bool
 	cmd := &cobra.Command{
 		Use:   "loadtest",
 		Short: "Create many users and rules on EVAL: symbols, feed ticks, and report latency",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return loadtest(cmd.OutOrStdout(), url, token, users, rulesPerUser, symbols, ticks)
+			return loadtest(cmd.OutOrStdout(), url, token, users, rulesPerUser, symbols, ticks, keep)
 		},
 	}
 	cmd.Flags().StringVar(&url, "url", "http://localhost:8080", "engine base URL")
@@ -30,6 +32,7 @@ func init() {
 	cmd.Flags().IntVar(&rulesPerUser, "rules", 10, "rules per trader")
 	cmd.Flags().IntVar(&symbols, "symbols", 500, "EVAL: symbols")
 	cmd.Flags().IntVar(&ticks, "ticks", 20, "ticks per symbol")
+	cmd.Flags().BoolVar(&keep, "keep", false, "keep the rules afterwards (by default they are deleted)")
 	root.AddCommand(cmd)
 }
 
@@ -55,7 +58,7 @@ func post(client *http.Client, url, token string, body any) (int, []byte, error)
 	return resp.StatusCode, out, err
 }
 
-func loadtest(w io.Writer, base, token string, users, perUser, nsym, nticks int) error {
+func loadtest(w io.Writer, base, token string, users, perUser, nsym, nticks int, keep bool) error {
 	client := &http.Client{Timeout: 60 * time.Second}
 	run := time.Now().UnixNano()
 	sym := func(i int) string { return fmt.Sprintf("EVAL:L%d-%d", run%100000, i) }
@@ -66,6 +69,7 @@ func loadtest(w io.Writer, base, token string, users, perUser, nsym, nticks int)
 	var wg sync.WaitGroup
 	var mu sync.Mutex
 	failed := 0
+	var created []string // "user/rule_id", for the clean-up
 	sem := make(chan struct{}, 32)
 	for u := range users {
 		for k := range perUser {
@@ -83,12 +87,18 @@ func loadtest(w io.Writer, base, token string, users, perUser, nsym, nticks int)
 					map[string]any{"left": map[string]any{"price": map[string]any{}}, "op": ops[k%len(ops)], "right": right},
 					map[string]any{"all": []any{map[string]any{"left": map[string]any{"price": map[string]any{}}, "op": "gt", "right": map[string]any{"value": 1e9}}}},
 				}}}
-				code, _, err := post(client, fmt.Sprintf("%s/users/load-%d-%d/rules", base, run%100000, u), "", body)
-				if err != nil || code != http.StatusCreated {
-					mu.Lock()
-					failed++
-					mu.Unlock()
+				user := fmt.Sprintf("load-%d-%d", run%100000, u)
+				code, out, err := post(client, base+"/users/"+user+"/rules", "", body)
+				var res struct {
+					RuleID string `json:"rule_id"`
 				}
+				mu.Lock()
+				defer mu.Unlock()
+				if err != nil || code != http.StatusCreated || json.Unmarshal(out, &res) != nil {
+					failed++
+					return
+				}
+				created = append(created, user+"/"+res.RuleID)
 			}()
 		}
 	}
@@ -119,5 +129,46 @@ func loadtest(w io.Writer, base, token string, users, perUser, nsym, nticks int)
 	_, _ = fmt.Fprintf(w, "%d ticks in %d requests of %d: per request p50 %s, p99 %s, max %s; %.0f ticks/s through rules and storage\n",
 		total, nticks, nsym, lat[len(lat)/2].Round(time.Millisecond), lat[len(lat)*99/100].Round(time.Millisecond), lat[len(lat)-1].Round(time.Millisecond),
 		float64(total)/sum.Seconds())
+	if keep {
+		return nil
+	}
+	return deleteRules(w, client, base, created)
+}
+
+// deleteRules removes the rules the run created ("user/rule_id"), 32 at a time.
+func deleteRules(w io.Writer, client *http.Client, base string, created []string) error {
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	failed := 0
+	sem := make(chan struct{}, 32)
+	for _, ur := range created {
+		wg.Add(1)
+		sem <- struct{}{}
+		go func() {
+			defer wg.Done()
+			defer func() { <-sem }()
+			user, id, _ := strings.Cut(ur, "/")
+			req, err := http.NewRequest(http.MethodDelete, base+"/users/"+user+"/rules/"+id, nil)
+			if err == nil {
+				var resp *http.Response
+				if resp, err = client.Do(req); err == nil {
+					_ = resp.Body.Close()
+					if resp.StatusCode != http.StatusOK {
+						err = fmt.Errorf("status %d", resp.StatusCode)
+					}
+				}
+			}
+			if err != nil {
+				mu.Lock()
+				failed++
+				mu.Unlock()
+			}
+		}()
+	}
+	wg.Wait()
+	_, _ = fmt.Fprintf(w, "deleted %d rules (%d failed)\n", len(created)-failed, failed)
+	if failed > 0 {
+		return fmt.Errorf("%d rules not deleted", failed)
+	}
 	return nil
 }
