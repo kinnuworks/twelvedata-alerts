@@ -14,7 +14,7 @@ export TWELVEDATA_API_KEY=...   # REST and WebSocket
 go run . serve                  # :8080, SQLite at data/tripwire.db (DB_PATH)
 ```
 
-Or `docker build -t tripwire . && docker run -p 8080:8080 -v $PWD/data:/data -e TWELVEDATA_API_KEY tripwire`.
+Or `docker build -t tripwire . && docker run -p 8080:8080 -v $PWD/data:/data -e TWELVEDATA_API_KEY tripwire`. In the container the engine runs under a small relaunch loop (`entrypoint.sh`), so `pkill -9 tripwire` inside it kills the engine for real and it comes back a second later.
 
 Checks: `./check.sh` (gofmt, go vet, golangci-lint, `go test -race ./...`), and the organiser's evals: `python3 evals/run_evals.py --url <engine>`. Load: `go run . loadtest --url <engine> --users 300 --rules 10 --symbols 500`.
 
