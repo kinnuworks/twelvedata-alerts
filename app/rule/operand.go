@@ -21,9 +21,6 @@ type Operand interface {
 // "no value".
 type Env any
 
-// Timed is implemented by operands bound to a candle interval.
-type Timed interface{ Interval() string }
-
 type operandParser func(raw json.RawMessage, path string) (Operand, error)
 
 var operandParsers = map[string]operandParser{}

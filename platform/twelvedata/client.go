@@ -31,9 +31,6 @@ func NewClient(base, key string, limiter *Limiter, log *slog.Logger) *Client {
 	return &Client{base: strings.TrimRight(base, "/"), key: key, http: &http.Client{Timeout: 30 * time.Second}, limiter: limiter, log: log}
 }
 
-// Limiter is the client's credit budget.
-func (c *Client) Limiter() *Limiter { return c.limiter }
-
 // APIError is an error the API returned.
 type APIError struct {
 	Code    int

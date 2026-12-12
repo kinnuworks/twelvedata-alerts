@@ -29,8 +29,7 @@ type Indicator struct {
 	ParamKey string // canonical parameters, sorted
 }
 
-func (Indicator) Kind() string       { return "indicator" }
-func (i Indicator) Interval() string { return i.Every }
+func (Indicator) Kind() string { return "indicator" }
 
 func (i Indicator) Key() string {
 	k := i.Name + "(" + i.Every

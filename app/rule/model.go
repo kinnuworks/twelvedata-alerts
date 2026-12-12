@@ -59,17 +59,6 @@ func (r *Rule) Indicators() []Indicator {
 	return out
 }
 
-// News lists the rule's distinct news operands.
-func (r *Rule) News() []News {
-	var out []News
-	for _, o := range r.operands {
-		if n, ok := o.(News); ok {
-			out = append(out, n)
-		}
-	}
-	return out
-}
-
 // Fields lists the rule's distinct field operands.
 func (r *Rule) Fields() []Field {
 	var out []Field

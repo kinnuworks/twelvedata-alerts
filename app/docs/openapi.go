@@ -4,6 +4,7 @@ package docs
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -124,7 +125,7 @@ func schemas() m {
 			{"type": "object", "required": []string{"indicator"}, "additionalProperties": false, "properties": m{"indicator": m{
 				"type": "object", "required": []string{"name", "interval"},
 				"properties": m{
-					"name":     m{"type": "string", "description": "Any Twelve Data indicator on 1day; on intraday intervals the engine computes " + join(indicator.Names())},
+					"name":     m{"type": "string", "description": "Any Twelve Data indicator on 1day; on intraday intervals the engine computes " + strings.Join(indicator.Names(), ", ")},
 					"interval": m{"enum": rule.SupportedIntervals()},
 					"output":   m{"type": "string", "description": "One line of a multi-line indicator: macd, macd_signal, macd_hist for macd; upper_band, middle_band, lower_band for bbands. Without it the first line is used (macd, upper_band); an unknown line is a 400."},
 				},
@@ -142,15 +143,4 @@ func schemas() m {
 	}
 }
 
-func joinKinds() string { return join(rule.OperandKinds()) }
-
-func join(xs []string) string {
-	out := ""
-	for i, x := range xs {
-		if i > 0 {
-			out += ", "
-		}
-		out += x
-	}
-	return out
-}
+func joinKinds() string { return strings.Join(rule.OperandKinds(), ", ") }

@@ -4,7 +4,6 @@ package market
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"math"
@@ -709,9 +708,6 @@ func (s *Service) Snapshot(ctx context.Context) Stats {
 	}
 	return st
 }
-
-// ErrNotReady means the engine is still restoring.
-var ErrNotReady = errors.New("engine is restoring")
 
 // SetSubscriber sets who is told which live symbols to stream (before Run).
 func (s *Service) SetSubscriber(sub Subscriber) { s.sub = sub }
