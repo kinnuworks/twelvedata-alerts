@@ -349,17 +349,17 @@ func (s *Service) applyWarmUp(name, interval string, closes []Close, err error) 
 		if c.warm {
 			continue
 		}
-		hist := closes
-		n := len(c.pending)
+		// History up to the first candle the stream closed itself (or the open candle), so no
+		// candle is counted twice or lost, whatever the API had when it answered.
+		limit := cutoff
+		if len(c.pending) > 0 && c.pending[0].Start.Before(limit) {
+			limit = c.pending[0].Start
+		}
 		var kept []float64
-		for _, h := range hist {
-			if h.Start.Before(cutoff) {
+		for _, h := range closes {
+			if h.Start.Before(limit) {
 				kept = append(kept, h.Value)
 			}
-		}
-		// The pending closes are the newest candles; history may already contain some of them.
-		if n > 0 && len(kept) >= n {
-			kept = kept[:len(kept)-n]
 		}
 		fresh, err := rule.NewIndicatorState(c.spec)
 		if err != nil {
@@ -369,7 +369,7 @@ func (s *Service) applyWarmUp(name, interval string, closes []Close, err error) 
 			fresh.Update(x)
 		}
 		for _, x := range c.pending {
-			fresh.Update(x)
+			fresh.Update(x.Value)
 		}
 		c.ind, c.pending, c.warm = fresh, nil, true
 	}
@@ -425,6 +425,9 @@ func (s *Service) apply(t Tick, replay bool) ([]alert.Alert, []StateRow) {
 	sort.Strings(ids) // a fixed order keeps replays identical
 	for _, id := range ids {
 		r := rules[id]
+		if sy.warming(r) {
+			continue
+		}
 		st := s.states[stateKey(id, k)]
 		was := st.Active
 		fired, vals := r.Step(e, st)

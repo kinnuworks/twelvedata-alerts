@@ -69,13 +69,13 @@ func (s *Service) Delete(ctx context.Context, userID, id string) error {
 	if err != nil {
 		return err
 	}
-	if err := s.repo.Delete(ctx, userID, id); err != nil {
-		return err
-	}
+	// Stop watching first, so no state is written for a rule that no longer exists.
 	if runner, ok := s.runners[r.Mode]; ok {
-		return runner.Remove(ctx, r)
+		if err := runner.Remove(ctx, r); err != nil {
+			return err
+		}
 	}
-	return nil
+	return s.repo.Delete(ctx, userID, id)
 }
 
 // All returns every stored rule (for startup).

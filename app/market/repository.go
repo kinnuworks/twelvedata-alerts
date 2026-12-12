@@ -56,8 +56,9 @@ func (r *Repository) Commit(ctx context.Context, ticks []Tick, alerts []alert.Al
 		if err != nil {
 			return 0, err
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO rule_state (rule_id, symbol, state) VALUES (?, ?, ?)
-			ON CONFLICT (rule_id, symbol) DO UPDATE SET state = excluded.state`, s.RuleID, s.Symbol, string(b)); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO rule_state (rule_id, symbol, state) SELECT ?, ?, ?
+			WHERE EXISTS (SELECT 1 FROM rules WHERE id = ?)
+			ON CONFLICT (rule_id, symbol) DO UPDATE SET state = excluded.state`, s.RuleID, s.Symbol, string(b), s.RuleID); err != nil {
 			return 0, err
 		}
 	}

@@ -40,8 +40,8 @@ type calc struct {
 	spec    rule.Indicator
 	ind     indicator.Indicator
 	refs    int
-	warm    bool      // has its history (always true for EVAL: symbols)
-	pending []float64 // closes seen before the warm-up arrived
+	warm    bool    // has its history (always true for EVAL: symbols)
+	pending []Close // candles closed before the warm-up arrived
 }
 
 func bucketOf(t time.Time, d time.Duration) time.Time { return t.Truncate(d) }
@@ -53,21 +53,38 @@ func (s *series) onTick(t time.Time, price float64) {
 	case !s.open:
 		s.open, s.bucket, s.close = true, b, price
 	case b.After(s.bucket):
-		s.closeCandle(s.close)
+		s.closeCandle(Close{Start: s.bucket, Value: s.close})
 		s.bucket, s.close = b, price
 	default:
 		s.close = price
 	}
 }
 
-func (s *series) closeCandle(x float64) {
+func (s *series) closeCandle(x Close) {
 	for _, c := range s.inds {
 		if c.warm {
-			c.ind.Update(x)
+			c.ind.Update(x.Value)
 		} else {
 			c.pending = append(c.pending, x)
 		}
 	}
+}
+
+// warming reports whether a live symbol is still waiting for the history of one of the
+// rule's indicators. Such a rule is not evaluated yet: "unknown" must not count as false, or a
+// rule that was true before a restart would fire again once its indicator arrives.
+func (sy *symbol) warming(r *rule.Rule) bool {
+	if sy.eval {
+		return false
+	}
+	for _, ind := range r.Indicators() {
+		if se := sy.series[ind.Every]; se != nil {
+			if c := se.inds[ind.SeriesKey()]; c != nil && !c.warm {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // env serves a symbol's data to rule operands.
