@@ -1,0 +1,69 @@
+/* Tripwire theme: the measured system of Codex applied to the trader UI. */
+
+:root {
+  color-scheme: dark;
+  --font: "Manrope", system-ui, sans-serif;
+  --display: "Geist", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, monospace;
+  --label-font: "Geist", system-ui, sans-serif; --label-case: uppercase; --label-track: 0.04em;
+  --ui-font: "Geist", system-ui, sans-serif; --ui-case: uppercase; --ui-track: 0.04em;
+  --num-font: "Geist", system-ui, sans-serif; --num-weight: 500;
+  --bg: #181818; --panel: #181818; --surface: #1f1f1f; --surface-2: #1c1c1c; --hover: #292929;
+  --ink: #ffffff; --ink-2: #e8e8e8; --muted: #a3a3a3;
+  --line: #3d4045; --line-2: rgba(255, 255, 255, .08); --line-strong: #77818e;
+  --accent: #e5ff5d; --accent-hover: #d4ef4a; --accent-ink: #111111; --accent-soft: #292929;
+  --chip-bg: #292929; --chip-line: rgba(255, 255, 255, .08);
+  --ok: #00e599; --ok-soft: rgba(0, 229, 153, .14); --bad: #ff6b8a; --bad-soft: rgba(255, 107, 138, .12);
+  --warn: #ffcb6b; --warn-soft: rgba(255, 203, 107, .12);
+  --new-soft: #1f1f1f; --new-line: #e5ff5d; --new-badge: #e5ff5d; --new-badge-ink: #111111;
+  --toast: #3d4045; --focus: 0 0 0 3px rgba(229, 255, 93, .45);
+  --lamp-on: #00e599; --lamp-glow: rgba(0, 229, 153, .22); --lamp-off: transparent; --lamp-off-line: #77818e; --lamp-bg: #1c1c1c; --lamp-text: #00e599;
+  --radius: 15px; --inner-radius: 7px;
+  --head-weight: 500; --head-track: -0.04em; --h2-size: 32px; --brand-weight: 500;
+  --nav-bg: #181818; --nav-line: transparent; --nav-h: 64px;
+  --hero-bg: #181818; --hero-pad: 56px;
+  --h1-size: 62px; --h1-lh: 0.95; --h1-track: -0.04em; --h1-weight: 500; --h1-ink: #ffffff; --why-ink: #e8e8e8; --h1-phone: 36px;
+  --proof-bg: transparent; --proof-line: #3d4045; --proof-radius: 0px; --proof-muted: #a3a3a3; --proof-ink: #ffffff;
+  --container: 1280px;
+}
+body { background: #181818; }
+.hero { background-color: #181818; background-image: radial-gradient(rgba(229, 255, 93, .10) 1px, transparent 1.4px); background-size: 7px 7px; background-position: center; }
+.hero-inner { justify-items: center; text-align: center; }
+.hero-why { margin: 0 auto; }
+.proof { border: 0; position: relative; width: 100%; max-width: 1040px; background: rgba(24, 24, 24, .86); }
+.proof::before, .proof::after { content: ""; position: absolute; top: -6px; bottom: -6px; width: 10px; border: 1px solid #77818e; pointer-events: none; }
+.proof::before { left: -14px; border-right: 0; }
+.proof::after { right: -14px; border-left: 0; }
+.proof-cell { align-items: center; text-align: center; }
+.proof-v { justify-content: center; }
+.btn { border-radius: 4px; font-family: var(--ui-font); text-transform: uppercase; letter-spacing: .04em; font-weight: 500; min-height: 40px; padding: 6px 16px; background: #292929; border-color: transparent; color: #fff; }
+.btn.small { min-height: 32px; padding: 3px 12px; }
+.btn:hover { background: #3d4045; }
+.btn.primary { background: #e5ff5d; color: #111; }
+.btn.primary:hover { background: #d4ef4a; }
+.btn.ghost, .btn.link { background: transparent; text-transform: none; letter-spacing: 0; font-family: var(--font); }
+.btn.link { color: #e5ff5d; }
+.btn.danger { color: #ff6b8a; }
+.layout { max-width: 1280px; gap: 0; padding: 0 24px 48px; border-top: 1px solid #3d4045; grid-template-columns: minmax(0, 1fr) minmax(340px, 420px); }
+.panel { border: 0; border-radius: 0; background: transparent; padding: 40px 32px 32px 0; }
+.feed-panel { border-left: 1px solid #3d4045; padding: 40px 0 32px 32px; top: 64px; }
+.rule, .alert { background: #1f1f1f; border: 1px solid rgba(255, 255, 255, .08); }
+.rule { border-radius: 15px; padding: 16px 18px; }
+.alert { border-radius: 7px; }
+.chip { background: #292929; border-color: rgba(255, 255, 255, .08); color: #fff; }
+.mode-stream { background: rgba(0, 229, 153, .14); color: #00e599; }
+.mode-daily { background: rgba(255, 203, 107, .12); color: #ffcb6b; }
+input, select, textarea { background: #1c1c1c; color: #fff; border-color: #77818e; }
+.sentence .kw, .title-sentence .kw { color: #e5ff5d; }
+.drawer, .modal, .popover { background: #1f1f1f; color: #fff; border-color: #3d4045; }
+.drawer-foot { background: #1c1c1c; }
+.sk { background: linear-gradient(90deg, #292929, #1f1f1f, #292929); background-size: 200% 100%; }
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; padding-left: 16px; padding-right: 16px; gap: 24px; }
+  .feed-panel { position: static; max-height: none; }
+  .panel { padding: 24px 0 8px; }
+  .feed-panel { border-left: 0; border-top: 1px solid #3d4045; padding: 24px 0; }
+}
+@media (max-width: 640px) {
+  .proof-k { white-space: normal; }
+}

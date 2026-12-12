@@ -4,9 +4,12 @@
 /* ---------- constants ---------- */
 const LS_USER = 'tripwire.user';
 const LS_RECENT = 'tripwire.recentUsers';
-const DEFAULT_USER = 'trader-1';
+const DEFAULT_USER = 'demo-desk'; // the showcase trader the README points judges to
 const ALERT_POLL_MS = 2500;
-const STATS_POLL_MS = 3000;
+const STATS_POLL_MS = 5000;
+const STATUS_POLL_MS = 5000;
+const STATUS_MAX_RULES = 12;
+const SAFETY_POLL_MS = 15000;
 const RULES_POLL_MS = 10000;
 const UNDO_MS = 6000;
 const NEW_MS = 60000;
@@ -36,7 +39,7 @@ const OP_OPTIONS = [
   ['crosses_above', 'crosses above'], ['crosses_below', 'crosses below'],
   ['gt', 'is above  >'], ['gte', 'is at or above  ≥'], ['lt', 'is below  <'], ['lte', 'is at or below  ≤'],
 ];
-const KINDS = [['price', 'Price'], ['value', 'Number'], ['indicator', 'Indicator'], ['field', 'Fundamental']];
+const KINDS = [['price', 'Price'], ['value', 'Number'], ['indicator', 'Indicator'], ['field', 'Fundamental'], ['news', 'New headlines']];
 
 const TEMPLATES = [
   {
@@ -132,7 +135,7 @@ function parseTime(iso) { const d = new Date(iso); return isNaN(d) ? null : d; }
 function sameDay(a, b) { return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(); }
 function fmtTime(iso) {
   const d = parseTime(iso); if (!d) return String(iso || '');
-  const t = { hour: '2-digit', minute: '2-digit', second: '2-digit' };
+  const t = { hour: 'numeric', minute: '2-digit', second: '2-digit' };
   return sameDay(d, new Date()) ? d.toLocaleTimeString([], t) : d.toLocaleString([], { day: 'numeric', month: 'short', ...t });
 }
 function fmtDate(s) {
@@ -179,6 +182,7 @@ function operandText(o, subj) {
     return s;
   }
   if ('field' in o) return fieldLabel(o.field);
+  if ('news' in o) return subj ? `fresh ${subj} news` : 'fresh news';
   return '?';
 }
 /* Returns segments [{t, kw?}] so keywords can be styled. */
@@ -252,7 +256,8 @@ const U = (user = S.user) => `/users/${encodeURIComponent(user)}`;
 
 /* ---------- state ---------- */
 const params = new URLSearchParams(location.search);
-let forced = params.get('state'); // empty | loading | error | builder | backtest
+let forced = params.get('state'); // empty | loading | error | builder | backtest (full or result = the normal page)
+if (forced === 'full' || forced === 'result') forced = null;
 const S = {
   user: '',
   rules: null, rulesError: null,
@@ -262,6 +267,8 @@ const S = {
   feedFilter: '', ruleFilter: '', flash: null,
   newAt: new Map(), unseen: 0, feedLimit: FEED_PAGE,
   gen: 0, // bumps on user switch so stale responses are dropped
+  status: new Map(), // rule_id → GET /rules/{id}/status body
+  es: null, sseOpen: false, lastPoll: 0,
 };
 
 /* ---------- trader ---------- */
@@ -278,12 +285,13 @@ function setUser(id, persist = true) {
   }
   $('#trader-name').textContent = id;
   $$('.api-user').forEach(n => { n.textContent = encodeURIComponent(id); });
+  closeStream(); S.status = new Map();
   Object.assign(S, { rules: null, rulesError: null, alerts: [], alertIds: new Set(), lastDetected: null, alertsLoaded: false, alertsError: null, feedFilter: '', newAt: new Map(), unseen: 0, feedLimit: FEED_PAGE });
   renderRules(); renderFeed(); renderFeedFilter();
 }
 function renderTraderPop() {
   const box = $('#trader-recent');
-  const others = recentUsers().filter(u => u !== S.user);
+  const others = [...new Set([...recentUsers(), DEFAULT_USER])].filter(u => u !== S.user);
   put(box, others.length ? h('span', { class: 'muted' }, 'Recent:') : null,
     others.map(u => h('button', { type: 'button', class: 'btn small', onclick: () => { closeTraderPop(); switchUser(u); } }, u)));
 }
@@ -317,21 +325,27 @@ async function loadRules(quiet) {
     if (!quiet || !S.rules) { S.rulesError = e.message; renderRules(); }
   }
 }
+function ingestAlerts(list, first) {
+  let added = 0;
+  for (const a of list || []) {
+    if (!a || !a.alert_id || S.alertIds.has(a.alert_id)) continue;
+    S.alertIds.add(a.alert_id); S.alerts.push(a); added++;
+    if (!first) S.newAt.set(a.alert_id, Date.now());
+    if (!S.lastDetected || a.detected_at > S.lastDetected) S.lastDetected = a.detected_at;
+  }
+  if (added) S.alerts.sort((x, y) => (x.detected_at < y.detected_at ? -1 : x.detected_at > y.detected_at ? 1 : 0));
+  return added;
+}
 async function pollAlerts() {
   if (forced === 'loading' || forced === 'error' || forced === 'empty') return;
   const gen = S.gen;
+  S.lastPoll = Date.now();
   const q = S.lastDetected ? `?since=${encodeURIComponent(S.lastDetected)}` : '';
   try {
     const data = await api('GET', `${U()}/alerts${q}`);
     if (gen !== S.gen) return;
     const first = !S.alertsLoaded;
-    let added = 0;
-    for (const a of (data && data.alerts) || []) {
-      if (S.alertIds.has(a.alert_id)) continue;
-      S.alertIds.add(a.alert_id); S.alerts.push(a); added++;
-      if (!first) S.newAt.set(a.alert_id, Date.now());
-      if (!S.lastDetected || a.detected_at > S.lastDetected) S.lastDetected = a.detected_at;
-    }
+    const added = ingestAlerts(data && data.alerts, first);
     const wasErr = S.alertsError;
     S.alertsLoaded = true; S.alertsError = null;
     if (added || first || wasErr) {
@@ -343,6 +357,40 @@ async function pollAlerts() {
     S.alertsError = e.message; renderFeed();
   }
 }
+
+/* ---------- live alerts: server-sent events, polling as the fallback ---------- */
+function closeStream() {
+  if (S.es) { S.es.close(); S.es = null; }
+  S.sseOpen = false;
+}
+function openStream() {
+  closeStream();
+  if (forced || typeof EventSource === 'undefined') { renderLive(); return; }
+  const gen = S.gen;
+  const es = new EventSource(`${U()}/alerts/stream`);
+  S.es = es;
+  es.onopen = () => { if (gen === S.gen) { S.sseOpen = true; renderLive(); } };
+  es.onerror = () => { if (gen === S.gen) { S.sseOpen = false; renderLive(); } }; // the browser reconnects; polling covers the gap
+  es.addEventListener('alert', ev => {
+    if (gen !== S.gen) return;
+    let a; try { a = JSON.parse(ev.data); } catch (_) { return; }
+    const added = ingestAlerts([a], false);
+    if (!added) return;
+    if (!ruleById(a.rule_id)) loadRules(true); // a rule saved from another tab or by an agent
+    onNewAlerts(added); S.alertsLoaded = true; renderFeed(); renderRules(); pollStatusFor(a.rule_id);
+  });
+  renderLive();
+}
+function renderLive() {
+  const dot = $('#feed-live'), txt = $('#feed-live-text');
+  const live = S.sseOpen && !S.alertsError;
+  dot.classList.toggle('off', !!S.alertsError);
+  dot.classList.toggle('push', live);
+  const t = live ? 'Live: alerts are pushed the moment they are stored' : (S.alertsError ? 'Paused: retrying' : `Checking every ${ALERT_POLL_MS / 1000} s`);
+  dot.title = t;
+  if (txt) txt.textContent = live ? 'live' : (S.alertsError ? 'paused' : 'polling');
+}
+
 function onNewAlerts(n) {
   const latest = S.alerts[S.alerts.length - 1];
   const rule = ruleById(latest.rule_id);
@@ -365,7 +413,7 @@ function loadAll() {
     renderRules(); renderFeed(); pollStats(); return;
   }
   if (forced === 'empty') { S.rules = []; S.alertsLoaded = true; renderRules(); renderFeed(); pollStats(); return; }
-  loadRules(); pollAlerts(); pollStats();
+  loadRules().then(pollStatuses); pollAlerts(); pollStats(); openStream();
 }
 function leaveForcedState() {
   if (!forced) return;
@@ -374,35 +422,95 @@ function leaveForcedState() {
   S.rulesError = null; S.alertsError = null;
 }
 
-/* ---------- status strip ---------- */
+/* ---------- proof strip: the engine's own counters from GET /stats ---------- */
+const PROOF = [['restarts', 'Restarts survived'], ['dups', 'Duplicates blocked'], ['p99', 'p99 tick latency'], ['credits', 'Credits this minute'], ['stream', 'Stream']];
+function proofCell(key, label, value, o = {}) {
+  return h('div', { class: 'proof-cell' + (o.cls ? ' ' + o.cls : ''), id: 'proof-' + key, title: o.title || '' },
+    h('span', { class: 'proof-k' }, label),
+    h('span', { class: 'proof-v' }, o.lamp ? h('span', { class: 'lamp ' + o.lamp, 'aria-hidden': 'true' }) : null, value,
+      o.unit ? h('span', { class: 'proof-u' }, o.unit) : null));
+}
 function renderStatus() {
   const box = $('#status');
+  const dash = '–';
   if (forced === 'loading' || (!S.stats && !S.statsError)) {
-    put(box, h('span', { class: 'stat' }, h('span', { class: 'dot wait' }), 'Connecting to engine…'));
+    put(box, ...PROOF.map(([k, l]) => proofCell(k, l, k === 'stream' ? 'connecting…' : dash, { cls: 'wait', lamp: k === 'stream' ? 'wait' : '' })));
     return;
   }
-  if (S.statsError && !S.stats || forced === 'error') {
-    put(box, h('span', { class: 'stat bad' }, h('span', { class: 'dot bad' }), 'Engine unreachable, retrying'));
+  if ((S.statsError && !S.stats) || forced === 'error') {
+    put(box, ...PROOF.slice(0, 4).map(([k, l]) => proofCell(k, l, dash)),
+      proofCell('stream', 'Stream', 'engine unreachable, retrying', { cls: 'bad', lamp: 'bad' }));
     return;
   }
   const s = S.stats, st = s.stream || {}, en = s.engine || {}, cr = s.credits || {};
-  const used = cr.used_this_minute ?? 0, per = cr.per_minute ?? 610;
-  const stale = S.statsError ? h('span', { class: 'stat bad' }, 'stale: engine not answering') : null;
+  const used = cr.used_this_minute ?? 0, per = cr.per_minute ?? 0;
   const connected = !!st.connected;
-  put(box, 
-    h('span', { class: 'stat', title: `Symbols subscribed ${st.symbols_subscribed ?? 0} of ${st.symbols_wanted ?? 0}; reconnects ${st.reconnects ?? 0}` },
-      h('span', { class: 'dot ' + (connected ? 'ok' : (st.symbols_wanted ? 'bad' : 'idle')) }),
-      connected ? `Stream connected (${st.symbols_subscribed ?? 0} symbols)` : (st.symbols_wanted ? 'Stream disconnected' : 'Stream idle (no live symbols)')),
-    h('span', { class: 'stat', title: 'Ticks the engine has checked since start' }, h('span', { class: 'k' }, 'Ticks'), nf.format(en.ticks_processed ?? 0)),
-    h('span', { class: 'stat', title: 'Twelve Data credits used this minute, engine-wide' }, h('span', { class: 'k' }, 'Credits'),
-      `${nf.format(used)} / ${nf.format(per)}`,
-      h('meter', { min: 0, max: per, value: used, low: per * 0.6, high: per * 0.85, optimum: 0, 'aria-label': 'Credits used this minute' })),
-    h('span', { class: 'stat', title: `Tick to alert. Average ${fmtNum(en.avg_tick_latency_ms ?? 0)} ms, max ${fmtNum(en.max_tick_latency_ms ?? 0)} ms` },
-      h('span', { class: 'k' }, 'Latency'), `${fmtNum(en.last_tick_latency_ms ?? 0)} ms`, h('span', { class: 'muted' }, ` avg ${fmtNum(en.avg_tick_latency_ms ?? 0)}`)),
-    h('span', { class: 'stat hide-sm', title: 'Rules across all traders' }, h('span', { class: 'k' }, 'Engine'),
-      `${nf.format(en.stream_rules ?? 0)} live · ${nf.format(s.daily_rules ?? 0)} daily rules`),
-    stale,
+  const streamText = connected ? `connected · ${nf.format(st.symbols_subscribed ?? 0)} symbols` : (st.symbols_wanted ? 'disconnected' : 'idle, no live symbols');
+  put(box,
+    proofCell('restarts', 'Restarts survived', nf.format(s.restarts ?? 0), { title: 'Times the engine came back from a stop or kill -9 with every rule and alert intact' }),
+    proofCell('dups', 'Duplicates blocked', nf.format(s.duplicates_blocked ?? 0), { title: 'Alerts the unique key refused to store twice' }),
+    proofCell('p99', 'p99 tick latency', fmtNum(en.p99_tick_latency_ms ?? 0), { unit: 'ms', title: `Tick to alert check. p50 ${fmtNum(en.p50_tick_latency_ms ?? 0)} ms, max ${fmtNum(en.max_tick_latency_ms ?? 0)} ms` }),
+    proofCell('credits', 'Credits this minute', h('span', {}, nf.format(used), h('span', { class: 'proof-u' }, `/${nf.format(per)}`)),
+      { title: 'Twelve Data credits used this minute, engine-wide' }),
+    proofCell('stream', 'Stream', streamText, { cls: connected ? 'ok' : (st.symbols_wanted ? 'bad' : ''), lamp: connected ? 'on' : (st.symbols_wanted ? 'bad' : 'off'),
+      title: `Reconnects ${st.reconnects ?? 0}; ticks received ${nf.format(st.ticks_received ?? 0)}` }),
+    S.statsError ? h('div', { class: 'proof-stale' }, 'Stale: the engine stopped answering. Retrying.') : null,
   );
+}
+
+/* ---------- how close: per-rule lamps from GET /rules/{id}/status ---------- */
+function operandLabel(label) {
+  const l = String(label || '').replace(/^value:/, '').replace(/time_period=/g, '').replace(/^field:/, '');
+  return FIELD_LABEL[l] || l;
+}
+function round4(v) { return typeof v === 'number' && Math.abs(v) < 1e4 ? Math.round(v * 1e4) / 1e4 : v; }
+function checkNode(c) {
+  const isNum = /^value:/.test(c.right || '');
+  const lv = c.left_value == null ? '–' : fmtNum(round4(c.left_value));
+  const rv = c.right_value == null ? '–' : fmtNum(round4(c.right_value));
+  return h('li', { class: 'check ' + (c.holds ? 'on' : 'off') },
+    h('span', { class: 'lamp ' + (c.holds ? 'on' : 'off'), 'aria-hidden': 'true' }),
+    h('span', { class: 'check-text' },
+      h('span', { class: 'op-label' }, operandLabel(c.left) + ' '),
+      h('b', {}, lv), ` ${OP_SYM[c.op] || c.op} `,
+      isNum ? null : h('span', { class: 'op-label' }, operandLabel(c.right) + ' '),
+      h('b', {}, rv)),
+    h('span', { class: 'check-mark', 'aria-label': c.holds ? 'holds' : 'does not hold' }, c.holds ? '✓' : '✗'));
+}
+function renderLamps(r) {
+  const st = S.status.get(r.rule_id);
+  if (!st || !Array.isArray(st.symbols) || !st.symbols.length) return null;
+  const rows = st.symbols.slice(0, 4);
+  return h('div', { class: 'lamps', 'aria-label': 'How close this rule is to firing, from live values' },
+    rows.map(sy => h('div', { class: 'lamp-sym' + (sy.active ? ' active' : '') },
+      h('div', { class: 'lamp-sym-head' },
+        h('span', { class: 'chip sym' }, sy.symbol),
+        sy.warming ? h('span', { class: 'warming' }, 'warming up') : null,
+        sy.active ? h('span', { class: 'lamp-state' }, 'holds now') : null),
+      Array.isArray(sy.checks) && sy.checks.length ? h('ul', { class: 'checks' }, sy.checks.map(checkNode)) : null)),
+    st.symbols.length > rows.length ? h('p', { class: 'hint' }, `+${st.symbols.length - rows.length} more symbols`) : null);
+}
+function ruleHolds(r) {
+  const st = S.status.get(r.rule_id);
+  return !!(st && Array.isArray(st.symbols) && st.symbols.some(sy => sy.active));
+}
+function updateLamps(id) {
+  const r = ruleById(id); if (!r) return;
+  const card = document.getElementById('rule-' + safeId(id)); if (!card) return;
+  const box = card.querySelector('.lamps-slot'); if (box) put(box, renderLamps(r));
+  const lamp = card.querySelector('.rule-lamp'); if (lamp) lamp.className = 'lamp rule-lamp ' + (ruleHolds(r) ? 'on' : 'off');
+}
+async function pollStatusFor(id) {
+  const gen = S.gen;
+  try {
+    const st = await api('GET', `${U()}/rules/${encodeURIComponent(id)}/status`);
+    if (gen !== S.gen) return;
+    S.status.set(id, st); updateLamps(id);
+  } catch (_) { /* rule deleted meanwhile or engine busy: the next round tries again */ }
+}
+function pollStatuses() {
+  if (forced || document.hidden || !S.rules) return;
+  $$('#rules .rule').slice(0, STATUS_MAX_RULES).map(c => c.dataset.rule).filter(Boolean).forEach(pollStatusFor);
 }
 
 /* ---------- rules list ---------- */
@@ -458,8 +566,7 @@ function renderRules() {
 function renderEmpty() {
   return h('div', { class: 'state-box empty' },
     h('h3', {}, 'No rules yet'),
-    h('p', {}, 'A rule describes a market event, like a price level or an RSI reading. Tripwire watches it on every tick (or daily close) and alerts you once each time it happens.'),
-    h('p', { class: 'muted' }, 'Start from a template; you can review it before saving:'),
+    h('p', {}, 'Pick a template or write one.'),
     h('ul', { class: 'templates' }, TEMPLATES.map(t => h('li', {},
       h('button', { type: 'button', class: 'tpl-card', id: 'tpl-' + t.id, onclick: () => openBuilder(t.spec, { title: 'New rule from template' }) },
         h('strong', {}, t.label), h('span', { class: 'muted' }, t.desc),
@@ -474,11 +581,13 @@ function renderRuleCard(r) {
     ? h('button', { type: 'button', class: 'btn link', id: `fired-${id}`, title: 'Show these alerts in the feed', onclick: () => setFeedFilter(r.rule_id) },
       `Fired ${fired.length}×`, h('span', { class: 'muted' }, ` · last ${rel(last.detected_at)} (${last.symbol})`))
     : h('span', { class: 'muted' }, 'Not fired yet');
-  return h('article', { class: 'rule', id: 'rule-' + id, 'aria-labelledby': `rt-${id}` },
+  return h('article', { class: 'rule', id: 'rule-' + id, 'data-rule': r.rule_id, 'aria-labelledby': `rt-${id}` },
     h('header', { class: 'rule-head' },
+      h('span', { class: 'lamp rule-lamp ' + (ruleHolds(r) ? 'on' : 'off'), 'aria-hidden': 'true' }),
       r.name ? h('h3', { id: `rt-${id}` }, r.name) : h('h3', { id: `rt-${id}`, class: 'unnamed' }, sentenceNode(r.condition, r.symbols, 'title-sentence', 'span')),
       modeBadge(r.mode)),
     r.name ? sentenceNode(r.condition, r.symbols) : null,
+    h('div', { class: 'lamps-slot' }, renderLamps(r)),
     h('div', { class: 'rule-meta' },
       h('span', { class: 'chips', 'aria-label': 'Symbols' }, r.symbols.map(s => h('span', { class: 'chip' }, s))),
       h('span', { class: 'fired' }, firedNode)),
@@ -559,7 +668,7 @@ function renderFeed() {
     return;
   }
   list.removeAttribute('aria-busy');
-  $('#feed-live').classList.toggle('off', !!S.alertsError);
+  renderLive();
   if (S.alertsError) {
     note.hidden = false; note.className = 'feed-note error';
     put(note, h('strong', {}, 'Alerts paused: '), S.alertsError, ' Retrying automatically.');
@@ -567,11 +676,9 @@ function renderFeed() {
   }
   const all = S.feedFilter ? S.alerts.filter(a => a.rule_id === S.feedFilter) : S.alerts;
   if (!all.length) {
-    const hasRules = S.rules && S.rules.length;
     put(list, h('li', { class: 'state-box feed-empty' },
       S.feedFilter ? 'This rule hasn’t fired yet.' :
-        hasRules ? 'Nothing has fired yet. New alerts appear here within seconds, newest on top.' :
-          'No alerts yet. Create a rule and its alerts stream in here, newest on top.'));
+        'Nothing has tripped yet. Alerts land here the moment a rule fires.'));
     if (S.feedFilter) {
       more.hidden = false;
       put(more, h('button', { class: 'btn link', type: 'button', onclick: () => setFeedFilter('') }, 'Show all rules'));
@@ -594,13 +701,14 @@ function renderAlert(a) {
   const daily = r ? r.mode === 'daily' : /T00:00:00(\.0+)?Z$/.test(a.triggered_at || '');
   const age = S.newAt.has(a.alert_id) ? Date.now() - S.newAt.get(a.alert_id) : Infinity;
   const isNew = age < NEW_MS;
-  const vals = Object.entries(a.values || {});
+  const headline = a.values && typeof a.values.headline === 'string' ? a.values.headline : '';
+  const vals = Object.entries(a.values || {}).filter(([k]) => k !== 'headline' && k !== 'news_id');
   let lagText;
   if (lag == null) lagText = '';
   else if (lag < 0) lagText = `Detected ${fmtTime(a.detected_at)} (tick stamped ${fmtDur(-lag)} ahead of the engine clock)`;
   else if (daily) lagText = `Detected ${fmtDur(lag)} after the candle date`;
   else lagText = `Detected in ${fmtDur(lag)}`;
-  return h('li', { class: 'alert' + (isNew ? ' new' : '') + (age < 2000 ? ' fresh' : '') },
+  return h('li', { class: 'alert' + (isNew ? ' new' : '') + (age < 2000 ? ' fresh' : ''), 'data-rule': a.rule_id || '' },
     h('div', { class: 'a-head' },
       h('span', { class: 'chip sym' }, a.symbol),
       h('span', { class: 'a-rule' }, r ? ruleTitle(r) : 'Deleted rule'),
@@ -608,7 +716,8 @@ function renderAlert(a) {
     h('div', { class: 'a-time' },
       h('time', { datetime: a.triggered_at, title: `Triggered ${a.triggered_at}` }, daily ? `Candle ${fmtDate(a.triggered_at)}` : fmtTime(a.triggered_at)),
       h('span', { class: 'muted' }, ` · ${rel(a.detected_at)}`)),
-    vals.length ? h('dl', { class: 'vals' }, vals.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, typeof v === 'number' ? fmtNum(v) : String(v))))) : null,
+    headline ? h('p', { class: 'a-headline', title: a.values.news_id ? `News ${a.values.news_id}` : '' }, headline) : null,
+    vals.length ? h('dl', { class: 'vals' }, vals.map(([k, v]) => h('div', {}, h('dt', {}, operandLabel(k)), h('dd', {}, typeof v === 'number' ? fmtNum(v) : String(v))))) : null,
     lagText ? h('div', { class: 'a-lag muted' }, lagText) : null);
 }
 
@@ -651,7 +760,8 @@ function operandFromJSON(o, path) {
     m.params = {};
     for (const [k, v] of Object.entries(i)) if (!['name', 'interval', 'time_period', 'output'].includes(k)) m.params[k] = v;
   } else if ('field' in o) { m.kind = 'field'; m.field = String(o.field ?? ''); }
-  else throw new ShapeError(path, `unknown operand "${keys[0]}"; use price, value, indicator or field`);
+  else if ('news' in o) m.kind = 'news';
+  else throw new ShapeError(path, `unknown operand "${keys[0]}"; use price, value, indicator, field or news`);
   return m;
 }
 function nodeFromJSON(c, path) {
@@ -685,6 +795,7 @@ function operandToJSON(m) {
       return { indicator: i };
     }
     case 'field': return { field: m.field.trim() };
+    case 'news': return { news: {} };
   }
   return {};
 }
@@ -838,6 +949,8 @@ function renderOperand(c, side) {
     parts.push(h('input', { id: `${idb}-field`, class: 'fieldpath', list: 'dl-fields', value: m.field, size: 30, spellcheck: 'false', autocomplete: 'off',
       placeholder: 'earnings.earnings.0.surprise_prc', 'aria-label': `${sideName}: fundamentals field path`, 'data-path': p + '.field', 'data-required': '1',
       oninput: e => { m.field = e.target.value; changed(false); } }));
+  } else if (m.kind === 'news') {
+    parts.push(h('span', { class: 'hint price-hint' }, 'each fresh news item alerts once'));
   } else {
     parts.push(h('span', { class: 'hint price-hint' }, 'latest tick / daily close'));
   }
@@ -1104,7 +1217,7 @@ function renderBtResult(rule, res, o = {}) {
     if (list.length) {
       sec.append(h('ol', { class: 'bt-list' }, list.map(a => h('li', {},
         h('time', { datetime: a.triggered_at }, fmtDate(a.triggered_at)),
-        Object.keys(a.values || {}).length ? h('dl', { class: 'vals' }, Object.entries(a.values).map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, typeof v === 'number' ? fmtNum(v) : String(v))))) : null))));
+        Object.keys(a.values || {}).length ? h('dl', { class: 'vals' }, Object.entries(a.values).map(([k, v]) => h('div', {}, h('dt', {}, operandLabel(k)), h('dd', {}, typeof v === 'number' ? fmtNum(v) : String(v))))) : null))));
     }
     wrap.append(sec);
   }
@@ -1203,6 +1316,17 @@ function wire() {
     if (e.key.toLowerCase() === 'n' && !e.metaKey && !e.ctrlKey && !e.altKey && !document.querySelector('dialog[open]') &&
       !e.target.closest('input, textarea, select, [contenteditable]')) { e.preventDefault(); openBuilder(); }
   });
+  document.documentElement.dataset.motion = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduce' : 'full';
+  // screen recordings: ?record=1 slows the arrival animation; R replays the newest alert arriving
+  if (params.get('record') === '1') document.documentElement.classList.add('record');
+  document.addEventListener('keydown', e => {
+    if (e.key.toLowerCase() !== 'r' || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]') ||
+      e.target.closest('input, textarea, select, [contenteditable]')) return;
+    const li = $('#feed .alert'); if (!li) return;
+    li.classList.remove('fresh'); void li.offsetWidth; li.classList.add('fresh');
+    const card = li.dataset.rule && document.getElementById('rule-' + safeId(li.dataset.rule));
+    if (card) { card.classList.remove('flash'); void card.offsetWidth; card.classList.add('flash'); }
+  });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { S.unseen = 0; document.title = 'Tripwire alerts'; } });
 }
 
@@ -1222,7 +1346,8 @@ function start() {
   if (forced === 'builder') { forced = null; openBuilder(SHOWCASE_SPEC, { title: 'New rule' }); }
   if (forced === 'backtest') { forced = null; openStateBacktest(); }
 
-  setInterval(() => { if (!forced) pollAlerts(); }, ALERT_POLL_MS);
+  setInterval(() => { if (!forced && (!S.sseOpen || Date.now() - S.lastPoll > SAFETY_POLL_MS)) pollAlerts(); }, ALERT_POLL_MS);
+  setInterval(pollStatuses, STATUS_POLL_MS);
   setInterval(pollStats, STATS_POLL_MS);
   setInterval(() => { if (!forced) loadRules(true); }, RULES_POLL_MS);
   setInterval(() => { // refresh relative times and expire "new" marks
