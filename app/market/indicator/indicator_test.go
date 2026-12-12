@@ -29,3 +29,29 @@ func TestDefaultIsTheFirstLine(t *testing.T) {
 		t.Errorf("macd's first line is %s, want macd", k.Outputs[0])
 	}
 }
+
+// A clone carries on exactly like the original and independently of it, so a corrected candle
+// can be redone from the state before it.
+func TestCloneIsExactAndIndependent(t *testing.T) {
+	for _, name := range Names() {
+		k, _ := Lookup(name)
+		orig, _ := k.New(Params{})
+		ref, _ := k.New(Params{})
+		for i := range 60 {
+			x := 100 + 10*math.Sin(float64(i)/3)
+			orig.Update(x)
+			ref.Update(x)
+		}
+		c := orig.Clone()
+		c.Update(123)
+		ref.Update(123)
+		orig.Update(77) // must not reach the clone
+		for _, out := range k.Outputs {
+			got, ok1 := c.Value(out)
+			want, ok2 := ref.Value(out)
+			if !ok1 || !ok2 || got != want {
+				t.Errorf("%s.%s: clone %v (%v), want %v (%v)", name, out, got, ok1, want, ok2)
+			}
+		}
+	}
+}
