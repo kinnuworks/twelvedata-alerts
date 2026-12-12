@@ -12,7 +12,7 @@ URL: http://localhost:8091/?user=demo-desk
 - pass: reduced motion flag set (data-motion=reduce); look at after-reduced-motion.png
 - pass: no-WebGL fallback (data-webgl=null); look at after-no-webgl.png
     runtime.js is not loaded, so no flags are set
-- pass: first screen in about 2 s: FCP 424 ms, LCP 424 ms, load 705 ms (cold cache, 2x CPU, 20 Mbps)
+- pass: first screen in about 2 s: FCP 640 ms, LCP 640 ms, load 1620 ms (cold cache, 2x CPU, 20 Mbps)
 - pass: every state passes text size, phone width and contrast at 1440 and 375 (empty, loading, error, result)
 
 ## Default AI look (anything the base reference does itself is allowed)
@@ -22,7 +22,7 @@ URL: http://localhost:8091/?user=demo-desk
 - pass: no gradient text (0)
 - pass: no glass blur everywhere (0 blurred surfaces)
 - pass: no tracked all-caps labels everywhere (34, reference has 4)
-- pass: no small mono labels outside code (200, reference has 4)
+- pass: no small mono labels outside code (220, reference has 4)
 - pass: no "A · B · C" meta strings (2)
 - pass: no 01 / 02 / 03 markers (0)
 - pass: no arrow on every link or button (0)
@@ -40,7 +40,7 @@ Every FAIL line here gets fixed. Only the words, data and product inside each sl
 - FAIL: text under the headline: 1 lines, about 9 words (ours: 14 lines, 44 words)
 - pass: buttons under the headline: 0 (ours 0)
 - pass: no small print between the text and the visual (ours: 0 lines)
-- pass: main visual on the first screen: <canvas> 1278×738 at y=64 (ours: <main> 1280×2527 at y=446)
+- pass: main visual on the first screen: <canvas> 1278×738 at y=64 (ours: <main> 1280×2632 at y=446)
 - FAIL: main visual starts at about the same height (ours y=446, reference y=64)
 - pass: backdrop behind the headline: gradient (ours: gradient); draw our own in the same style
 - FAIL: accent colours come from the reference (#e5ff5d); ours adds #00e599, #ffcb6b, #ff6b8a

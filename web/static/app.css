@@ -416,3 +416,6 @@ input.fieldpath { min-width: 240px; }
 .lamp.past { background: transparent; box-shadow: inset 0 0 0 2px var(--lamp-on); }
 .check-mark.past { color: var(--lamp-text); font-size: var(--small); }
 .fire-no { color: var(--muted); }
+
+/* toasts never hide the last lines of the page */
+main.layout { padding-bottom: 96px; }

@@ -67,3 +67,16 @@ input, select, textarea { background: #1c1c1c; color: #fff; border-color: #77818
 @media (max-width: 640px) {
   .proof-k { white-space: normal; }
 }
+
+/* phones: a shorter hero so the first rule card shows on the first screen */
+@media (max-width: 640px) {
+  .hero-inner { padding: 20px 16px 24px; gap: 16px; }
+  .hero h1 { margin-bottom: 10px; }
+  .proof-cell { padding: 10px 12px; gap: 2px; }
+  #proof-stream { flex-direction: row; justify-content: center; align-items: center; gap: 10px; }
+  #proof-stream .proof-v { min-height: 0; }
+  .panel { padding-top: 16px; }
+  .panel-head { margin-bottom: 8px; }
+  .panel-tools { display: flex; gap: 8px; width: 100%; }
+  .panel-tools #rule-filter { flex: 1; min-width: 0; }
+}

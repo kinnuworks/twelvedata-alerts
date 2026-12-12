@@ -491,7 +491,7 @@ function checkNode(c) {
   const past = !c.holds && (up || down) && typeof c.left_value === 'number' && typeof c.right_value === 'number'
     && (up ? c.left_value > c.right_value : c.left_value < c.right_value);
   const state = c.holds ? 'on' : past ? 'past' : 'off';
-  const mark = c.holds ? '✓' : past ? (up ? 'above, waits for the next cross' : 'below, waits for the next cross') : '✗';
+  const mark = c.holds ? '✓' : past ? (up ? 'above: fires on the next cross up after it drops back' : 'below: fires on the next cross down after it rises back') : '✗';
   return h('li', { class: 'check ' + state },
     h('span', { class: 'lamp ' + state, 'aria-hidden': 'true' }),
     h('span', { class: 'check-text' },
@@ -739,10 +739,12 @@ function hasCross(c) {
   if (Array.isArray(c.any)) return c.any.some(hasCross);
   return c.op === 'crosses_above' || c.op === 'crosses_below';
 }
-/* alert_id → n, counting each rule's firings per symbol in the order they were detected */
+/* alert_id → n, each rule's firings per symbol in trigger order. The page loads a trader's whole
+   alert history (GET /alerts without since), so n is the rule's real firing count on that symbol. */
 function firingNumbers() {
   const out = new Map(), seen = new Map();
-  for (const a of [...S.alerts].sort((x, y) => (x.detected_at < y.detected_at ? -1 : x.detected_at > y.detected_at ? 1 : 0))) {
+  const t = a => a.triggered_at + '|' + a.detected_at;
+  for (const a of [...S.alerts].sort((x, y) => (t(x) < t(y) ? -1 : t(x) > t(y) ? 1 : 0))) {
     const k = a.rule_id + '|' + a.symbol, n = (seen.get(k) || 0) + 1;
     seen.set(k, n); out.set(a.alert_id, n);
   }
@@ -761,7 +763,7 @@ function renderAlert(a) {
   let lagText;
   if (lag == null) lagText = '';
   else if (lag < 0) lagText = `Detected ${fmtTime(a.detected_at)} (tick stamped ${fmtDur(-lag)} ahead of the engine clock)`;
-  else if (daily) lagText = `Detected ${fmtTime(a.detected_at)}, after the candle closed`;
+  else if (daily) lagText = `From the ${fmtDate(a.triggered_at)} daily close, checked ${fmtTime(a.detected_at)}`;
   else if (r && r.mode === 'news') lagText = lag < 1 ? 'Picked up under 1 ms after the headline was published' : `Picked up ${fmtDur(lag)} after the headline was published`;
   else if (lag < 1) lagText = `Detected under 1 ms after the ${r && r.mode === 'news' ? 'headline' : 'tick'} arrived`;
   else lagText = `Detected in ${fmtDur(lag)}`;
@@ -784,7 +786,7 @@ function fireTag(a, r) {
   if (!n || !r) return null;
   const cross = hasCross(r.condition);
   return h('span', { class: 'fire-no', title: cross
-      ? `This rule fires again each time it crosses anew. This is crossing ${n} on ${a.symbol}.`
+      ? 'Each crossing fires once. The value has to fall back across the line before it can fire again.'
       : `Firing ${n} of this rule on ${a.symbol}. Each firing is stored once.` },
     ` · ${cross ? 'crossing' : 'firing'} #${n}`);
 }
@@ -963,7 +965,10 @@ function renderCmp(c) {
         onclick: () => removeNode(c.id) }, '×')),
     h('div', { class: 'err-slot' }));
 }
-function mini(label, control) { return h('label', { class: 'mini' }, h('span', {}, label), control); }
+function mini(label, control) {
+  if (!control.hasAttribute('aria-label')) control.setAttribute('aria-label', label);
+  return h('label', { class: 'mini' }, h('span', {}, label), control);
+}
 function renderOperand(c, side) {
   const m = c[side];
   const p = `${B.paths[c.id]}.${side}`;
@@ -975,7 +980,8 @@ function renderOperand(c, side) {
       if (m.kind === 'indicator') {
         const o = c[side === 'left' ? 'right' : 'left'];
         const priceScale = o.kind === 'price' || (o.kind === 'indicator' && PRICE_SCALE_IND.includes(o.ind.name));
-        if (priceScale && !PRICE_SCALE_IND.includes(m.ind.name)) m.ind = { ...m.ind, name: 'ema', time_period: '20', output: '' };
+        if (priceScale && !PRICE_SCALE_IND.includes(m.ind.name))
+          m.ind = { ...m.ind, name: 'sma', time_period: '20', output: '', interval: o.kind === 'indicator' ? o.ind.interval : m.ind.interval };
       }
       B.focusFirstEmpty = true; changed(true);
     } },
@@ -1092,6 +1098,16 @@ function parseApiError(msg) {
   return m ? { path: m[1], msg: m[2], full: msg } : { path: '', msg: msg || 'Unknown error', full: msg };
 }
 const isPrefix = (p, full) => full === p || full.startsWith(p + '.') || full.startsWith(p + '[');
+/* "Period: ", "Symbols: "… from the control the error points at */
+function fieldName(n, path) {
+  const mini = n.closest('label.mini');
+  if (mini) return mini.firstChild.textContent + ': ';
+  const aria = n.getAttribute('aria-label');
+  if (aria) return aria.split(': ').pop().replace(/^./, ch => ch.toUpperCase()) + ': ';
+  const lab = n.id && document.querySelector(`label[for="${n.id}"]`);
+  if (lab) return lab.firstChild.textContent.trim() + ': ';
+  return path === 'symbols' ? 'Symbols: ' : '';
+}
 function placeError() {
   $$('#builder .err-slot').forEach(n => put(n, ));
   $$('#builder [aria-invalid]').forEach(n => n.removeAttribute('aria-invalid'));
@@ -1113,7 +1129,7 @@ function placeError() {
     const slot = holder && holder.querySelector(':scope > .err-slot');
     const errId = 'err-inline';
     if (slot) { put(slot, h('p', { class: 'inline-error', id: errId }, msg)); holder.classList.add('has-error'); best.setAttribute('aria-describedby', errId); }
-    put(box, h('strong', {}, 'Can’t save yet: '), msg, ' ', h('button', { type: 'button', class: 'btn link', onclick: () => focusErr(best) }, 'Show me'));
+    put(box, h('strong', {}, 'Can’t save yet: '), fieldName(best, path), msg, ' ', h('button', { type: 'button', class: 'btn link', onclick: () => focusErr(best) }, 'Show me'));
   } else {
     put(box, h('strong', {}, 'Can’t save: '), full || msg);
   }
@@ -1202,8 +1218,10 @@ const BB = { gen: 0, key: '', days: 30 };
 function draftKey(spec) { return JSON.stringify([spec.symbols, spec.condition]); }
 function resetDraftBacktest() { BB.gen++; BB.key = ''; const out = $('#b-bt'); out.hidden = true; out.classList.remove('stale'); put(out); }
 function draftBtHead() {
+  const sel = h('select', { id: 'b-bt-days', 'aria-label': 'Trading days to replay', onchange: e => { BB.days = +e.target.value; backtestDraft(); } },
+    [7, 30, 60, 90].map(d => h('option', { value: d, selected: d === BB.days }, `${d} trading days`)));
   return h('div', { class: 'b-bt-head' },
-    h('h3', { id: 'b-bt-h' }, `Backtest: last ${BB.days} trading days`),
+    h('h3', { id: 'b-bt-h' }, 'Backtest'), sel,
     h('span', { class: 'hint' }, 'Not saved. Replays closed daily candles.'),
     h('p', { class: 'hint warn b-bt-stale' }, 'The rule changed after this run. Backtest again to update it.'));
 }
