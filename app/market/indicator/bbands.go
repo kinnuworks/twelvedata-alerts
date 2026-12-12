@@ -12,6 +12,12 @@ type BBands struct {
 	sd      float64
 }
 
+func (b *BBands) Clone() Indicator {
+	c := *b
+	c.r = b.r.clone()
+	return &c
+}
+
 func (b *BBands) Update(x float64) {
 	old, full := b.r.push(x)
 	b.sum += x

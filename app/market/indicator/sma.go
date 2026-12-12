@@ -17,6 +17,12 @@ func (s *SMA) Update(x float64) {
 	}
 }
 
+func (s *SMA) Clone() Indicator {
+	c := *s
+	c.r = s.r.clone()
+	return &c
+}
+
 func (s *SMA) Value(string) (float64, bool) {
 	if !s.r.full() {
 		return 0, false

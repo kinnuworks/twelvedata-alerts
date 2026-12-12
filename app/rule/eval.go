@@ -19,6 +19,16 @@ type Prev struct {
 // NewState returns the state of a rule that hasn't been evaluated yet: inactive, no history.
 func (r *Rule) NewState() *State { return &State{Prev: make([]Prev, r.nCmp)} }
 
+// Observe records env's values as each comparison's previous values, without firing and without
+// changing whether the rule is active: for values that changed between ticks, such as a corrected
+// candle close, so the next tick doesn't see a crossing that no candle close made.
+func (r *Rule) Observe(env Env, st *State) {
+	if len(st.Prev) != r.nCmp {
+		st.Prev = make([]Prev, r.nCmp)
+	}
+	eval(r.root, env, st)
+}
+
 // Step evaluates the rule once against env, updates st, and reports whether the rule fires now
 // (its condition became true). On firing it returns the operand values it saw.
 func (r *Rule) Step(env Env, st *State) (bool, map[string]any) {

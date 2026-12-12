@@ -12,6 +12,11 @@ type RSI struct {
 // NewRSI returns an RSI over n changes.
 func NewRSI(n int) *RSI { return &RSI{n: n} }
 
+func (r *RSI) Clone() Indicator {
+	c := *r
+	return &c
+}
+
 func (r *RSI) Update(x float64) {
 	r.seen++
 	if r.seen == 1 {

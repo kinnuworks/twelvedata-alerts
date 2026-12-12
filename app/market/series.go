@@ -12,7 +12,7 @@ type Tick struct {
 	Symbol string    `json:"symbol"`
 	Price  float64   `json:"price"`
 	Time   time.Time `json:"timestamp"`
-	// Arrived is when a WebSocket price reached the engine. The feed stamps prices with the
+	// Arrived is when a WebSocket price was read from the socket. The feed stamps prices with the
 	// quote's minute, which places them in candles; Arrived is the tick's time for its alerts.
 	// Zero for eval ticks, whose timestamps are exact.
 	Arrived time.Time `json:"-"`
@@ -36,6 +36,7 @@ type series struct {
 	bucket   time.Time // the open candle's start
 	close    float64   // the open candle's last price
 	inds     map[string]*calc
+	last     Close // the candle that closed last; Start is zero before the first
 	fetching bool
 	fails    int       // warm-ups failed in a row, for the retry backoff
 	keep     int       // EVAL: symbols keep their last closes so a new indicator starts from them
@@ -52,6 +53,9 @@ type calc struct {
 	refs    int
 	warm    bool    // has its history (always true for EVAL: symbols)
 	pending []Close // candles closed before the warm-up arrived
+	// before is the indicator as it was before the last closed candle, to redo that candle when
+	// the stream corrects its close. Nil until a candle closes after the warm-up.
+	before indicator.Indicator
 }
 
 func bucketOf(t time.Time, d time.Duration) time.Time { return t.Truncate(d) }
@@ -71,6 +75,7 @@ func (s *series) onTick(t time.Time, price float64) {
 }
 
 func (s *series) closeCandle(x Close) {
+	s.last = x
 	if s.keep > 0 {
 		if len(s.hist) >= s.keep {
 			s.hist = append(s.hist[:0], s.hist[len(s.hist)-s.keep+1:]...)
@@ -79,11 +84,36 @@ func (s *series) closeCandle(x Close) {
 	}
 	for _, c := range s.inds {
 		if c.warm {
+			c.before = c.ind.Clone()
 			c.ind.Update(x.Value)
 		} else {
 			c.pending = append(c.pending, x)
 		}
 	}
+}
+
+// correct replaces the close of the candle that closed last when t falls in it: the WebSocket
+// re-sends a minute's price after the next minute began. Each indicator redoes that candle from
+// the state it had before it. A t in the open candle changes nothing (its close is a newer price),
+// nor does one in an older candle. It reports whether anything changed.
+func (s *series) correct(t time.Time, price float64) bool {
+	if s.last.Start.IsZero() || !bucketOf(t, s.dur).Equal(s.last.Start) || s.last.Value == price {
+		return false
+	}
+	s.last.Value = price
+	if n := len(s.hist); n > 0 {
+		s.hist[n-1] = price
+	}
+	for _, c := range s.inds {
+		switch {
+		case c.warm && c.before != nil:
+			c.ind = c.before.Clone()
+			c.ind.Update(price)
+		case !c.warm && len(c.pending) > 0 && c.pending[len(c.pending)-1].Start.Equal(s.last.Start):
+			c.pending[len(c.pending)-1].Value = price
+		}
+	}
+	return true
 }
 
 // warming reports whether a live symbol is still waiting for the history of one of the

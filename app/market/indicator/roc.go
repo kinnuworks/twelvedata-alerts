@@ -11,6 +11,12 @@ func (c *ROC) Update(x float64) {
 	c.last = x
 }
 
+func (c *ROC) Clone() Indicator {
+	cp := *c
+	cp.r = c.r.clone()
+	return &cp
+}
+
 func (c *ROC) Value(string) (float64, bool) {
 	if !c.r.full() {
 		return 0, false

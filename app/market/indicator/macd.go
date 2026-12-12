@@ -16,6 +16,10 @@ func (m *MACD) Update(x float64) {
 	}
 }
 
+func (m *MACD) Clone() Indicator {
+	return &MACD{fast: m.fast.clone(), slow: m.slow.clone(), signal: m.signal.clone()}
+}
+
 func (m *MACD) line() (float64, bool) {
 	f, ok1 := m.fast.Value("")
 	s, ok2 := m.slow.Value("")

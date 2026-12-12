@@ -34,5 +34,5 @@ func (s *Service) StreamTicks(t twelvedata.Tick) {
 	if strings.HasPrefix(strings.ToUpper(t.Symbol), EvalPrefix) {
 		return
 	}
-	s.OnStreamTick(Tick{Symbol: t.Symbol, Price: t.Price, Time: t.Time})
+	s.OnStreamTick(Tick{Symbol: t.Symbol, Price: t.Price, Time: t.Time, Arrived: t.Arrived})
 }

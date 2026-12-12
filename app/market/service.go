@@ -84,6 +84,7 @@ type Stats struct {
 	Symbols       int     `json:"symbols"`
 	LiveSymbols   int     `json:"live_symbols"`
 	Ticks         int64   `json:"ticks_processed"`
+	Corrections   int64   `json:"candle_corrections"` // WebSocket prices for an older minute, applied to the closed candle
 	Evaluations   int64   `json:"rule_evaluations"`
 	Alerts        int64   `json:"alerts_fired"`
 	LastLatencyMS float64 `json:"last_tick_latency_ms"`
@@ -425,7 +426,10 @@ func (s *Service) applyWarmUp(name, interval string, closes []Close, err error) 
 		for _, x := range kept {
 			fresh.Update(x)
 		}
-		for _, x := range c.pending {
+		for i, x := range c.pending {
+			if i == len(c.pending)-1 {
+				c.before = fresh.Clone()
+			}
 			fresh.Update(x.Value)
 		}
 		c.ind, c.pending, c.warm = fresh, nil, true
@@ -439,10 +443,18 @@ func (s *Service) liveTick(ctx context.Context, t Tick) {
 	if !ok || sy.eval {
 		return
 	}
-	if t.Time.Before(sy.last) {
-		return // stale tick
+	received := t.Arrived
+	if received.IsZero() {
+		received = s.now()
 	}
-	received := s.now()
+	if t.Time.Before(sy.last) {
+		s.correct(sy, t)
+		s.mu.Lock()
+		s.stats.Ticks++
+		s.stats.Corrections++
+		s.mu.Unlock()
+		return
+	}
 	if t.Time.After(received) {
 		t.Time = received // the stream's clock may run ahead of ours; never trigger after detection
 	}
@@ -453,7 +465,30 @@ func (s *Service) liveTick(ctx context.Context, t Tick) {
 			s.log.Error("save stream alerts", "err", err)
 		}
 	}
-	s.observe(received, len(alerts))
+	s.observe(received)
+}
+
+// correct applies a WebSocket price stamped with an older minute than the symbol's last one. The
+// organisers: "An event with an older minute is a correction to a closed candle's close." The
+// candle's close and the indicators on it change, the current price stays the latest, and nothing
+// fires, because a crossing counts only on the tick that closes its candle. Rules take the
+// corrected values in as their previous values, so the next tick can't see a crossing that no
+// candle close made.
+func (s *Service) correct(sy *symbol, t Tick) {
+	changed := false
+	for _, se := range sy.series {
+		changed = se.correct(t.Time, t.Price) || changed
+	}
+	k := key(t.Symbol)
+	if !changed || len(s.bySymbol[k]) == 0 {
+		return
+	}
+	e := env{sy}
+	for _, w := range s.watchers(k, s.bySymbol[k]) {
+		if !sy.warming(w.r) {
+			w.r.Observe(e, w.st)
+		}
+	}
 }
 
 // apply runs one tick through the candles, indicators and the symbol's rules. It returns the
@@ -527,7 +562,7 @@ var (
 // latencyWindow is how many recent live ticks the percentiles cover.
 const latencyWindow = 4096
 
-func (s *Service) observe(start time.Time, _ int) {
+func (s *Service) observe(start time.Time) {
 	ms := float64(s.now().Sub(start).Microseconds()) / 1000
 	s.mu.Lock()
 	defer s.mu.Unlock()

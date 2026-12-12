@@ -18,7 +18,10 @@ import (
 type Tick struct {
 	Symbol string
 	Price  float64
-	Time   time.Time
+	Time   time.Time // the minute the price belongs to, as the feed stamps it
+	// Arrived is when the event was read from the socket: the moment of the price, so alerts are
+	// triggered at it and latency is measured from it, however long the engine's queue was.
+	Arrived time.Time
 }
 
 // Stream keeps one WebSocket subscribed to the symbols the engine needs, reconnecting on failure.
@@ -225,6 +228,7 @@ func (s *Stream) readLoop(ctx context.Context, conn *websocket.Conn) error {
 	for {
 		readCtx, cancel := context.WithTimeout(ctx, 45*time.Second)
 		_, data, err := conn.Read(readCtx)
+		arrived := time.Now().UTC()
 		cancel()
 		if err != nil {
 			return err
@@ -249,15 +253,15 @@ func (s *Stream) readLoop(ctx context.Context, conn *websocket.Conn) error {
 			if err != nil || p <= 0 {
 				continue
 			}
-			t := time.Now().UTC()
+			t := arrived
 			if ts, err := ev.Timestamp.Float64(); err == nil && ts > 0 {
 				t = unixAny(ts)
 			}
 			s.mu.Lock()
-			s.lastTick = time.Now().UTC()
+			s.lastTick = arrived
 			s.ticks++
 			s.mu.Unlock()
-			s.onTick(Tick{Symbol: ev.Symbol, Price: p, Time: t})
+			s.onTick(Tick{Symbol: ev.Symbol, Price: p, Time: t, Arrived: arrived})
 		case "subscribe-status":
 			if len(ev.Fails) > 0 {
 				s.mu.Lock()

@@ -24,6 +24,13 @@ func (e *EMA) Update(x float64) {
 	}
 }
 
+func (e *EMA) Clone() Indicator { return e.clone() }
+
+func (e *EMA) clone() *EMA {
+	c := *e
+	return &c
+}
+
 func (e *EMA) Value(string) (float64, bool) { return e.v, e.count >= e.n }
 
 func init() {

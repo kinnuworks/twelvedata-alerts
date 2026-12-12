@@ -12,6 +12,8 @@ type Indicator interface {
 	Update(x float64)
 	// Value returns the named output ("" for the default) once enough candles have been seen.
 	Value(output string) (float64, bool)
+	// Clone returns an independent copy, so a corrected candle can be redone from the state before it.
+	Clone() Indicator
 }
 
 // Params are an indicator's numeric parameters (time_period, sd, fast_period, ...).
@@ -109,6 +111,12 @@ func (r *ring) push(x float64) (old float64, full bool) {
 }
 
 func (r *ring) full() bool { return r.count == len(r.buf) }
+
+func (r *ring) clone() *ring {
+	c := *r
+	c.buf = append([]float64(nil), r.buf...)
+	return &c
+}
 
 // oldest is the earliest value still in a full ring.
 func (r *ring) oldest() float64 { return r.buf[r.next] }
