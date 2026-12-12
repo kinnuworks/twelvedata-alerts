@@ -1,0 +1,10 @@
+# python3 evals/own/credits.py --url <live> (300 generated trader ids, 1,500 daily rules); live engine at f8c64aa; 12 Dec 2026 ~11:09 UTC
+created 1500 daily rules for 300 users on 186 instruments in 56.0 s; 0 failed
+credits used in each minute (engine's own count, highest reading):
+  11:09 UTC  135
+  11:10 UTC  2
+  11:11 UTC  0
+  11:12 UTC  2
+  11:13 UTC  0
+highest minute 135 of 610; 335 credits in 240 s; daily rules now 1401
+deleted 1500 rules

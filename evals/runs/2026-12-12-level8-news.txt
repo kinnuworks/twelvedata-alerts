@@ -1,0 +1,8 @@
+# news rule on AAPL, MSFT, NVDA, TSLA on the live engine, watched 5 minutes; 12 Dec 2026
+rule r_01a269de-d411-7edb-859c-c7baeac7d99c
+t=120s alerts=2
+t=300s alerts=2
+distinct news ids 2 of 2 alerts
+  NVDA 2026-12-11T15:07:00.000Z {'headline': 'Faruqi &amp; Faruqi, LLP Urges NVIDIA Corporation (NASDAQ: NVDA) I
+  NVDA 2026-12-11T22:56:00.000Z {'headline': 'NVDA Deadline: NVDA Investors with Losses in Excess of $100K Have 
+deleted

@@ -1,0 +1,5 @@
+# go run . loadtest --url <live> --users 300 --rules 10 --symbols 500 --ticks 20; live engine at c66009a; 12 Dec 2026 ~12:05 UTC
+created 3000 rules for 300 users on 500 symbols in 25.439s (0 failed)
+10000 ticks in 20 requests of 500: per request p50 243ms, p99 306ms, max 306ms; 2006 ticks/s through rules and storage
+deleted 3000 rules (0 failed)
+exit 0

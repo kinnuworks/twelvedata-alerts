@@ -1,0 +1,38 @@
+# python3 evals/run_evals.py --url <live> --save-state ... before a redeploy, then --after-restart after it; live engine redeployed to e1b1c80; 12 Dec 2026
+## before
+
+Reachability
+  [PASS] reachable GET /users/{id}/rules returned 200
+
+Stream (about 90 s)
+  [PASS] S01 Always-true rule fires exactly once and never repeats: expected 1, got 1
+  [PASS] S02 Always-false rule never fires: expected 0, got 0
+  [PASS] S03 crosses_above never fires without an actual crossing (no previous tick is not a crossing): expected 0, got 0
+  [PASS] S04 any with one true branch fires once: expected 1, got 1
+  [PASS] S05 Forex symbol on the stream: expected 1, got 1
+  [PASS] S-FIELDS alerts carry ['alert_id', 'detected_at', 'rule_id', 'symbol', 'triggered_at', 'values'] (0 incomplete)
+  [PASS] S-ORDER triggered_at is the tick time, not after detected_at
+  [PASS] S-UNIQUE alert_id values are unique
+  [INFO] detection latency: median 0.000 s, max 0.000 s (level 5 asks for under 1 s)
+  [PASS] S-ISOLATION another user receives none of these alerts
+
+State saved to <state file>. Now kill -9 the engine, start it, and run --after-restart.
+
+Summary
+  reachability 1/1
+  stream      9/9
+## after the redeploy
+
+Reachability
+  [PASS] reachable GET /users/{id}/rules returned 200
+
+After restart (about 60 s)
+  [PASS] R01 all rules are still there
+  [PASS] R02 no alert repeated or lost after restart
+  [PASS] R03 stream is live again: a new rule fires within 30 s
+
+Summary
+  reachability 1/1
+  restart     3/3
+  Level 3 (Restart): pass, 15/15
+  Score: 15/15 for the levels this run covers
