@@ -1,0 +1,42 @@
+name: live-evals
+
+# Runs the organiser's public eval script (evals/run_evals.py, unchanged) against the deployed
+# engine, so the result is a public record with GitHub's timestamp, not a number we typed.
+# Started by hand after each deploy; each run uses its own eval-xxxx trader id.
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Engine to test
+        default: https://tripwire-alerts-production.up.railway.app
+
+permissions:
+  contents: read
+
+concurrency: live-evals
+
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      URL: ${{ inputs.url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Which build is live
+        run: curl -sf "$URL/health" | tee health.json
+
+      - name: Organiser's public evals (levels 1 and 2)
+        run: python3 evals/run_evals.py --url "$URL" --cases evals/public_cases.json | tee evals.txt
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Organiser's public evals against $URL"
+            echo "Live build: \`$(python3 -c 'import json; print(json.load(open("health.json")).get("version", "unknown"))' 2>/dev/null || echo unknown)\`, run $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo '```'
+            grep -E '^\s+(validation|crud|daily|fundamentals|stream) |Level [0-9]|Score|\[FAIL\]|latency' evals.txt || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
