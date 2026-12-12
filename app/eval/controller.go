@@ -26,7 +26,8 @@ type Controller struct {
 	token  string
 }
 
-// NewController returns the eval controller; token is the Bearer token the organiser gives.
+// NewController returns the eval controller. The endpoint is open, as the organiser decided on
+// the day; a non-empty token (EVAL_TOKEN) makes it require Authorization: Bearer <token> again.
 func NewController(engine *market.Service, token string) *Controller {
 	return &Controller{engine: engine, token: token}
 }
@@ -43,8 +44,11 @@ type tickIn struct {
 }
 
 func (ctl *Controller) authorized(c *gin.Context) bool {
+	if ctl.token == "" {
+		return true
+	}
 	got, ok := strings.CutPrefix(c.GetHeader("Authorization"), "Bearer ")
-	return ok && ctl.token != "" && subtle.ConstantTimeCompare([]byte(strings.TrimSpace(got)), []byte(ctl.token)) == 1
+	return ok && subtle.ConstantTimeCompare([]byte(strings.TrimSpace(got)), []byte(ctl.token)) == 1
 }
 
 func (ctl *Controller) ticks(c *gin.Context) {

@@ -8,13 +8,13 @@ An alert engine for Twelve Data. Traders and AI agents describe market events as
 
 ```bash
 export TWELVEDATA_API_KEY=...   # REST and WebSocket
-export EVAL_TOKEN=...           # Bearer token for POST /eval/ticks
+# optional: EVAL_TOKEN=...      # makes POST /eval/ticks require this Bearer token (open by default, as the organisers decided)
 go run . serve                  # :8080, SQLite at data/tripwire.db (DB_PATH)
 ```
 
-Or `docker build -t tripwire . && docker run -p 8080:8080 -v $PWD/data:/data -e TWELVEDATA_API_KEY -e EVAL_TOKEN tripwire`.
+Or `docker build -t tripwire . && docker run -p 8080:8080 -v $PWD/data:/data -e TWELVEDATA_API_KEY tripwire`.
 
-Checks: `./check.sh` (gofmt, go vet, golangci-lint, `go test -race ./...`), and the organiser's evals: `python3 evals/run_evals.py --url <engine>`. Load: `go run . loadtest --url <engine> --token <eval token> --users 300 --rules 10 --symbols 500`.
+Checks: `./check.sh` (gofmt, go vet, golangci-lint, `go test -race ./...`), and the organiser's evals: `python3 evals/run_evals.py --url <engine>`. Load: `go run . loadtest --url <engine> --users 300 --rules 10 --symbols 500`.
 
 ## Levels
 
