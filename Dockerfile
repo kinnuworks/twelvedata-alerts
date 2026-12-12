@@ -12,6 +12,7 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /tripwire .
 FROM alpine:3.21
 RUN apk add --no-cache ca-certificates tzdata
 COPY --from=build /tripwire /tripwire
+COPY entrypoint.sh /entrypoint.sh
 ENV DB_PATH=/data/tripwire.db
 EXPOSE 8080
-ENTRYPOINT ["/tripwire", "serve"]
+ENTRYPOINT ["/entrypoint.sh"]
