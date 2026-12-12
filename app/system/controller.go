@@ -13,6 +13,10 @@ import (
 	"tripwire/platform/twelvedata"
 )
 
+// Version is the build's commit, set at build time with
+// -ldflags "-X tripwire/app/system.Version=<commit>"; "dev" otherwise.
+var Version = "dev"
+
 // Counters is what /stats reads.
 type Counters struct {
 	Engine  *market.Service
@@ -40,7 +44,7 @@ func (ctl *Controller) Register(r gin.IRouter) {
 }
 
 func (ctl *Controller) health(c *gin.Context) {
-	c.JSON(http.StatusOK, gin.H{"status": "ok", "uptime_s": int(time.Since(ctl.c.Started).Seconds())})
+	c.JSON(http.StatusOK, gin.H{"status": "ok", "uptime_s": int(time.Since(ctl.c.Started).Seconds()), "version": Version})
 }
 
 func (ctl *Controller) stats(c *gin.Context) {
