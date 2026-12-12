@@ -108,3 +108,31 @@ func TestAlertStreamRejectsABadSince(t *testing.T) {
 		t.Fatalf("got %d %v, want 400 {\"error\": \"since: ...\"}", code, out)
 	}
 }
+
+// An alert stored after a later-stamped one (two writers, a moment apart) is still sent.
+func TestAlertStreamSendsAnAlertStoredLate(t *testing.T) {
+	router, database := setup(t)
+	insert(t, database, alert.Alert{ID: "a1", UserID: "u", RuleID: "r", Symbol: "EVAL:A", Seq: 1, TriggeredAt: t0, DetectedAt: t0.Add(2 * time.Second)})
+	srv := httptest.NewServer(router)
+	defer srv.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/users/u/alerts/stream?since="+t0.Format(time.RFC3339), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := srv.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	events := make(chan event, 16)
+	go readEvents(t, bufio.NewScanner(resp.Body), events)
+	if e := next(t, events); e.alert.AlertID != "a1" {
+		t.Fatalf("first %+v", e)
+	}
+	insert(t, database, alert.Alert{ID: "late", UserID: "u", RuleID: "r2", Symbol: "AAPL", Seq: 1, TriggeredAt: t0, DetectedAt: t0.Add(time.Second)})
+	if e := next(t, events); e.alert.AlertID != "late" {
+		t.Fatalf("second %+v, want late", e)
+	}
+}
