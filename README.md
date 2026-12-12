@@ -4,7 +4,7 @@ An alert engine for Twelve Data. Traders and AI agents describe market events as
 
 ![The trader UI: the engine's own counters along the top, active rules with live lamps, alerts as they fire](design/out/readme-hero.png)
 
-**Demo video (99 s):** https://youtu.be/R---idZE5Nk
+**Demo video (99 s):** https://youtu.be/R---idZE5Nk · **How it was built (81 s):** https://github.com/kinnuworks/twelvedata-alerts/releases/download/submission/how-tripwire-was-built.mp4
 
 **Live:** https://tripwire-alerts-production.up.railway.app (UI at `/`, API description at [`/openapi.json`](https://tripwire-alerts-production.up.railway.app/openapi.json), counters at [`/stats`](https://tripwire-alerts-production.up.railway.app/stats))
 
