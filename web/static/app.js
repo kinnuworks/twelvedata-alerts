@@ -1280,7 +1280,7 @@ const onJsonInput = debounce(() => {
 const BT = { rule: null, days: 30, gen: 0 };
 function openBacktest(rule, o = {}) {
   closeTraderPop();
-  BT.rule = rule; BT.days = o.days || BT.days || 30; BT.sample = o.sampleOnly || ''; BT.fallback = !!o.sampleFallback;
+  BT.rule = rule; BT.days = o.days || BT.days || 30; BT.note = o.note || '';
   const dlg = $('#backtest');
   if (!dlg.open) dlg.showModal();
   runBacktest(o);
@@ -1299,13 +1299,16 @@ function btHeader(rule) {
 async function runBacktest(o = {}) {
   const rule = BT.rule, gen = ++BT.gen, body = $('#bt-body');
   $('#bt-h').textContent = `Backtest: last ${BT.days} trading days`;
-  if (BT.sample || !rule.rule_id) { put(body, btHeader(rule), renderBtResult(rule, sampleBacktest(rule), { sample: BT.sample || 'This rule isn’t saved, so there is nothing to replay.' })); return; }
-  put(body, btHeader(rule), h('div', { class: 'state-box', 'aria-busy': 'true' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), ` Replaying ${BT.days} daily candles for ${rule.symbols.join(', ')}…`));
+  const head = () => [btHeader(rule), BT.note ? h('p', { class: 'hint' }, BT.note) : null];
+  put(body, ...head(), h('div', { class: 'state-box', 'aria-busy': 'true' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), ` Replaying ${BT.days} daily candles for ${rule.symbols.join(', ')}…`));
   $('#bt-days').focus();
   try {
-    const res = await api('GET', `${U()}/rules/${encodeURIComponent(rule.rule_id)}/backtest?days=${BT.days}`);
+    // A saved rule replays by id; an unsaved one is posted as a draft, and nothing is saved.
+    const res = rule.rule_id
+      ? await api('GET', `${U()}/rules/${encodeURIComponent(rule.rule_id)}/backtest?days=${BT.days}`)
+      : await api('POST', `${U()}/backtest?days=${BT.days}`, { name: rule.name, symbols: rule.symbols, condition: rule.condition });
     if (gen !== BT.gen) return;
-    put(body, btHeader(rule), renderBtResult(rule, res));
+    put(body, ...head(), renderBtResult(rule, res));
   } catch (e) {
     if (gen !== BT.gen) return;
     const intraday = e.status === 400 && analyze(rule.condition).intraday;
@@ -1319,8 +1322,7 @@ async function runBacktest(o = {}) {
         !intraday ? h('button', { type: 'button', class: 'btn primary', onclick: () => runBacktest() }, 'Try again') : null,
         intraday ? h('button', { type: 'button', class: 'btn', onclick: () => { $('#backtest').close(); openBuilder({ name: `${ruleTitle(rule)} (daily)`, symbols: rule.symbols, condition: toDaily(rule.condition) }, { title: 'Daily version' }); } }, 'Make a daily version') : null,
         h('button', { type: 'button', class: 'btn', onclick: () => $('#backtest').close() }, 'Close')));
-    put(body, btHeader(rule), box);
-    if (BT.fallback && !intraday) body.append(renderBtResult(rule, sampleBacktest(rule), { sample: `The engine returned no backtest here (${e.message}).` }));
+    put(body, ...head(), box);
   }
 }
 function toDaily(c) {
@@ -1342,8 +1344,7 @@ function renderBtResult(rule, res, o = {}) {
   if (!win && alerts.length) { const ds = alerts.map(a => a.triggered_at.slice(0, 10)).sort(); win = [ds[0], ds[ds.length - 1]]; }
   const days = win ? dateRange(win[0], win[1]) : [];
   const symsFired = [...bySym.values()].filter(l => l.length).length;
-  const wrap = h('div', { class: 'bt-result' + (o.sample ? ' sample' : '') });
-  if (o.sample) wrap.append(h('p', { class: 'sample-label', role: 'note' }, h('strong', {}, 'Sample data, not from the engine. '), o.sample, ' This shows how a result looks.'));
+  const wrap = h('div', { class: 'bt-result' });
   wrap.append(h('p', { class: 'bt-summary' },
     alerts.length ? h('strong', {}, `Would have fired ${alerts.length} time${alerts.length > 1 ? 's' : ''}`) : h('strong', {}, 'Would not have fired'),
     alerts.length ? ` on ${symsFired} of ${bySym.size} symbol${bySym.size > 1 ? 's' : ''}` : ` on ${[...bySym.keys()].join(', ')}`,
@@ -1367,17 +1368,8 @@ function renderBtResult(rule, res, o = {}) {
     wrap.append(sec);
   }
   if (res.errors && res.errors.length) wrap.append(h('div', { class: 'feed-note error' }, h('strong', {}, 'Some symbols couldn’t be loaded:'), h('ul', {}, res.errors.map(e => h('li', {}, e)))));
-  if (!o.sample && rule.mode === 'stream') wrap.append(h('p', { class: 'hint' }, 'This is a live-stream rule; the replay uses daily closes, so live firings can differ.'));
+  if (rule.mode === 'stream') wrap.append(h('p', { class: 'hint' }, 'This is a live-stream rule; the replay uses daily closes, so live firings can differ.'));
   return wrap;
-}
-function sampleBacktest(rule) {
-  const end = new Date(); end.setUTCDate(end.getUTCDate() - 1);
-  const start = new Date(end); start.setUTCDate(start.getUTCDate() - Math.round(BT.days * 7 / 5));
-  const iso = d => d.toISOString().slice(0, 10);
-  const days = dateRange(iso(start), iso(end)).filter(d => { const w = new Date(d + 'T00:00:00Z').getUTCDay(); return w && w !== 6; });
-  const alerts = [];
-  rule.symbols.forEach((s, si) => { for (let i = 3 + si * 2; i < days.length; i += 9 + si * 4) alerts.push({ symbol: s, triggered_at: days[i], values: {} }); });
-  return { alerts, days: BT.days, window: [iso(start), iso(end)], errors: [] };
 }
 
 /* =====================================================================
@@ -1503,12 +1495,12 @@ function start() {
   }, 15000);
 }
 async function openStateBacktest() {
-  // Prefer a real saved rule (daily first); fall back to a labelled sample.
+  // Prefer a real saved rule (daily first); otherwise replay the AAPL template as an unsaved draft.
   let rules = [];
   try { rules = (await api('GET', `${U()}/rules`)).rules || []; } catch (_) { /* fall through */ }
   const rule = rules.find(r => r.mode === 'daily') || rules.find(r => r.mode !== 'news' && !analyze(r.condition).intraday);
-  if (rule) openBacktest(rule, { sampleFallback: true });
-  else openBacktest({ name: TEMPLATES[2].spec.name, symbols: TEMPLATES[2].spec.symbols, condition: TEMPLATES[2].spec.condition, mode: 'daily' }, { sampleOnly: `Trader “${S.user}” has no saved rule that can be backtested, so this uses the AAPL template rule.` });
+  if (rule) openBacktest(rule);
+  else openBacktest({ name: TEMPLATES[2].spec.name, symbols: TEMPLATES[2].spec.symbols, condition: TEMPLATES[2].spec.condition, mode: 'daily' }, { note: `Trader “${S.user}” has no saved rule that can be backtested, so this replays the AAPL template without saving it.` });
 }
 
 start();
