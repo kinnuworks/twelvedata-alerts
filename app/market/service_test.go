@@ -203,3 +203,33 @@ func TestRestartReplaysExactlyAndNeverRepeats(t *testing.T) {
 		t.Fatalf("u2's always-true rule fired %d times, want 1", n)
 	}
 }
+
+// Candles of an EVAL: symbol come from every tick it received, also ticks sent before a rule
+// asked for the indicator, and they come back the same after a restart.
+func TestEvalIndicatorUsesEarlierTicks(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "h.db")
+	h := start(t, path)
+	if err := h.ticks("EVAL:H", t0, time.Minute, 10, 11, 12, 13); err != nil {
+		t.Fatal(err)
+	}
+	h.rule("u", `{"left":{"price":{}},"op":"gt","right":{"indicator":{"name":"sma","interval":"1min","time_period":3}}}`, "EVAL:H")
+	// 15:04 closes the 15:03 candle: sma of 11, 12, 13 is 12, and 12.5 is above it.
+	if err := h.ticks("EVAL:H", t0.Add(4*time.Minute), time.Minute, 12.5); err != nil {
+		t.Fatal(err)
+	}
+	got := h.fired("u")
+	if len(got) != 1 || got[0].Values["sma(1min,time_period=3)"] != float64(12) {
+		t.Fatalf("got %+v", got)
+	}
+	h.stop()
+	h = start(t, path)
+	defer h.stop()
+	// 15:05 closes 15:04: sma of 12, 13, 12.5 is 12.5 and 12.4 is below; 15:06 closes 15:05: sma
+	// of 13, 12.5, 12.4 is 12.63 and 12.7 is above.
+	if err := h.ticks("EVAL:H", t0.Add(5*time.Minute), time.Minute, 12.4, 12.7); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.fired("u"); len(got) != 2 {
+		t.Fatalf("after restart: %d alerts, want 2", len(got))
+	}
+}
