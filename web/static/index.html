@@ -1,1 +1,164 @@
-<!doctype html><title>Tripwire</title><p>UI coming</p>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tripwire alerts</title>
+<meta name="description" content="Describe market events as rules; Tripwire watches Twelve Data and alerts you once per event.">
+<link rel="stylesheet" href="/ui/app.css">
+</head>
+<body>
+<a class="skip" href="#rules-h">Skip to rules</a>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">&#9670;</span>
+    <span class="brand-name">Tripwire</span>
+    <span class="brand-sub">market alerts</span>
+  </div>
+  <div id="status" class="status" role="status" aria-live="off" aria-label="Engine status"></div>
+  <div class="trader">
+    <button id="trader-btn" class="btn ghost" aria-haspopup="dialog" aria-expanded="false" aria-controls="trader-pop">
+      <span class="muted">Trader</span> <strong id="trader-name">…</strong> <span aria-hidden="true">&#9662;</span>
+    </button>
+    <div id="trader-pop" class="popover" hidden>
+      <form id="trader-form" autocomplete="off">
+        <label for="trader-input">Switch trader ID</label>
+        <div class="row">
+          <input id="trader-input" name="trader" required maxlength="80" spellcheck="false">
+          <button class="btn primary" type="submit">Switch</button>
+        </div>
+        <p class="hint">Rules and alerts are stored under this ID. Agents can use the same ID through the API.</p>
+        <div id="trader-recent" class="recent"></div>
+      </form>
+    </div>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="panel rules-panel" aria-labelledby="rules-h">
+    <div class="panel-head">
+      <h2 id="rules-h" tabindex="-1">Active rules <span id="rules-count" class="count"></span></h2>
+      <div class="panel-tools">
+        <label class="sr-only" for="rule-filter">Filter rules</label>
+        <input id="rule-filter" type="search" placeholder="Filter by name or symbol" spellcheck="false">
+        <button id="new-rule" class="btn primary" type="button" title="New rule (N)">+ New rule</button>
+      </div>
+    </div>
+    <div id="rules" class="rules"></div>
+    <p class="api-hint">For agents: <code>POST /users/<span class="api-user"></span>/rules</code> &middot; <a href="/openapi.json" target="_blank" rel="noopener">OpenAPI schema</a></p>
+  </section>
+
+  <aside class="panel feed-panel" aria-labelledby="feed-h">
+    <div class="panel-head">
+      <h2 id="feed-h">Fired alerts <span id="feed-live" class="live-dot" title="Checking for new alerts every 2.5 s"></span></h2>
+      <div class="panel-tools">
+        <label class="sr-only" for="feed-filter">Show alerts for</label>
+        <select id="feed-filter"></select>
+      </div>
+    </div>
+    <div id="feed-note" class="feed-note" hidden></div>
+    <ol id="feed" class="feed" aria-live="polite" aria-relevant="additions"></ol>
+    <div id="feed-more" class="feed-more" hidden></div>
+  </aside>
+</main>
+
+<!-- Rule builder -->
+<dialog id="builder" class="drawer" aria-labelledby="builder-h">
+  <div class="drawer-inner">
+    <header class="drawer-head">
+      <h2 id="builder-h">New rule</h2>
+      <button class="btn icon" type="button" data-close aria-label="Close rule builder">&times;</button>
+    </header>
+    <div class="drawer-body">
+      <div class="tpl-row">
+        <span class="muted">Start from:</span>
+        <span id="b-templates" class="tpl-buttons"></span>
+        <button id="b-clear" class="btn link" type="button">Clear</button>
+      </div>
+
+      <div class="field" data-path="name">
+        <label for="b-name">Name <span class="muted">(optional)</span></label>
+        <input id="b-name" maxlength="120" placeholder="Named from the condition if left blank" data-path="name">
+        <div class="err-slot"></div>
+      </div>
+
+      <div class="field" data-path="symbols">
+        <label for="b-sym-input" id="b-sym-label">Symbols</label>
+        <div id="b-chips" class="chip-input" data-path="symbols">
+          <span id="b-chip-list" class="chip-list"></span>
+          <input id="b-sym-input" list="dl-symbols" aria-describedby="b-sym-hint" placeholder="Type a symbol, Enter to add" spellcheck="false" autocomplete="off">
+        </div>
+        <div id="b-sym-hint" class="hint">Enter or comma adds. Backspace removes the last one.</div>
+        <div id="b-suggest" class="suggest" aria-label="Suggested symbols"></div>
+        <div class="err-slot"></div>
+      </div>
+
+      <div class="field">
+        <div class="cond-head">
+          <span class="label" id="b-cond-label">Condition</span>
+          <span id="b-mode" class="badge"></span>
+        </div>
+        <div id="b-mode-note" class="hint"></div>
+        <div id="b-tree" aria-labelledby="b-cond-label"></div>
+      </div>
+
+      <details id="b-json-box" class="json-box">
+        <summary>JSON <span class="muted">(editable: paste a rule body or a condition to load it)</span></summary>
+        <label class="sr-only" for="b-json">Rule JSON</label>
+        <textarea id="b-json" rows="14" spellcheck="false" data-path="body"></textarea>
+        <div class="json-foot">
+          <span id="b-json-status" class="hint" aria-live="polite"></span>
+          <button id="b-json-copy" class="btn small" type="button">Copy</button>
+        </div>
+      </details>
+    </div>
+    <footer class="drawer-foot">
+      <div class="preview" aria-live="polite">
+        <span class="preview-label">Preview</span>
+        <p id="b-preview" class="sentence"></p>
+      </div>
+      <div id="b-error" class="form-error" role="alert" hidden></div>
+      <div class="foot-actions">
+        <span class="hint kbd-hint"><kbd>Ctrl</kbd>/<kbd>&#8984;</kbd>+<kbd>Enter</kbd> saves</span>
+        <button class="btn" type="button" data-close>Cancel</button>
+        <button id="b-save" class="btn primary" type="button">Save rule</button>
+      </div>
+    </footer>
+  </div>
+</dialog>
+
+<!-- Backtest -->
+<dialog id="backtest" class="drawer" aria-labelledby="bt-h">
+  <div class="drawer-inner">
+    <header class="drawer-head">
+      <h2 id="bt-h">Backtest</h2>
+      <button class="btn icon" type="button" data-close aria-label="Close backtest">&times;</button>
+    </header>
+    <div class="drawer-body" id="bt-body"></div>
+  </div>
+</dialog>
+
+<!-- First visit -->
+<dialog id="welcome" class="modal" aria-labelledby="welcome-h">
+  <form id="welcome-form" method="dialog" autocomplete="off">
+    <h2 id="welcome-h">Who is trading?</h2>
+    <p>Pick a trader ID. Your rules and alerts are kept under it; switch any time from the top bar. AI agents can use the same ID through the API.</p>
+    <label for="welcome-input">Trader ID</label>
+    <input id="welcome-input" required maxlength="80" value="trader-1" spellcheck="false">
+    <div class="foot-actions"><button class="btn primary" type="submit">Continue</button></div>
+  </form>
+</dialog>
+
+<datalist id="dl-symbols"></datalist>
+<datalist id="dl-indicators"></datalist>
+<datalist id="dl-fields"></datalist>
+<datalist id="dl-out-macd"><option value="macd"><option value="macd_signal"><option value="macd_hist"></datalist>
+<datalist id="dl-out-bbands"><option value="upper_band"><option value="middle_band"><option value="lower_band"></datalist>
+
+<div id="toasts" class="toasts" aria-live="polite"></div>
+<div id="sr-announce" class="sr-only" aria-live="assertive"></div>
+
+<script src="/ui/app.js" defer></script>
+</body>
+</html>
