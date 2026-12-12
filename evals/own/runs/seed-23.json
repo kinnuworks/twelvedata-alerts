@@ -1,0 +1,4449 @@
+{
+ "url": "https://tripwire-alerts-production.up.railway.app",
+ "user": "ref-1797071209",
+ "seed": 23,
+ "days": 30,
+ "matches": 40,
+ "total": 40,
+ "results": [
+  {
+   "id": "R01",
+   "rule": {
+    "name": "ref 01",
+    "symbols": [
+     "EUR/USD",
+     "BTC/USD"
+    ],
+    "condition": {
+     "left": {
+      "indicator": {
+       "name": "stoch",
+       "interval": "1day",
+       "output": "slow_d"
+      }
+     },
+     "op": "gt",
+     "right": {
+      "value": 27.9114
+     }
+    }
+   },
+   "match": true,
+   "status": "ok",
+   "engine": [
+    [
+     "BTC/USD",
+     "2026-11-23"
+    ],
+    [
+     "BTC/USD",
+     "2026-11-26"
+    ],
+    [
+     "BTC/USD",
+     "2026-12-08"
+    ],
+    [
+     "EUR/USD",
+     "2026-11-26"
+    ],
+    [
+     "EUR/USD",
+     "2026-12-08"
+    ]
+   ],
+   "reference": [
+    [
+     "BTC/USD",
+     "2026-11-23"
+    ],
+    [
+     "BTC/USD",
+     "2026-11-26"
+    ],
+    [
+     "BTC/USD",
+     "2026-12-08"
+    ],
+    [
+     "EUR/USD",
+     "2026-11-26"
+    ],
+    [
+     "EUR/USD",
+     "2026-12-08"
+    ]
+   ],
+   "engine_dropped": [],
+   "reference_dropped": [],
+   "info": {
+    "rule_id": "r_01a269cb-d482-751a-b81d-0ea04ea4b8a2",
+    "days": 30
+   }
+  },
+  {
+   "id": "R02",
+   "rule": {
+    "name": "ref 02",
+    "symbols": [
+     "JPM"
+    ],
+    "condition": {
+     "any": [
+      {
+       "all": [
+        {
+         "left": {
+          "indicator": {
+           "name": "stoch",
+           "interval": "1day",
+           "output": "slow_d"
+          }
+         },
+         "op": "lte",
+         "right": {
+          "value": 38.7788
+         }
+        },
+        {
+         "any": [
+          {
+           "left": {
+            "price": {}
+           },
+           "op": "gt",
+           "right": {
+            "value": 342.146
+           }
+          },
+          {
+           "left": {
+            "indicator": {
+             "name": "bbands",
+             "interval": "1day",
+             "time_period": 20,
+             "output": "upper_band"
+            }
+           },
+           "op": "lte",
+           "right": {
+            "indicator": {
+             "name": "sma",
+             "interval": "1day",
+             "time_period": 10
+            }
+           }
+          },
+          {
+           "left": {
+            "price": {}
+           },
+           "op": "lte",
+           "right": {
+            "value": 315.667
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "all": [
+        {
+         "left": {
+          "price": {}
+         },
+         "op": "crosses_above",
+         "right": {
+          "indicator": {
+           "name": "bbands",
+           "interval": "1day",
+           "time_period": 20,
+           "output": "upper_band"
+          }
+         }
+        },
+        {
+         "all": [
+          {
+           "left": {
+            "indicator": {
+             "name": "bbands",
+             "interval": "1day",
+             "time_period": 20,
+             "output": "middle_band"
+            }
+           },
+           "op": "lt",
+           "right": {
+            "indicator": {
+             "name": "sma",
+             "interval": "1day",
+             "time_period": 50
+            }
+           }
+          },
+          {
+           "left": {
+            "indicator": {
+             "name": "bbands",
+             "interval": "1day",
+             "time_period": 20,
+             "output": "middle_band"
+            }
+           },
+           "op": "crosses_above",
+           "right": {
+            "indicator": {
+             "name": "sma",
+             "interval": "1day",
+             "time_period": 20
+            }
+           }
+          },
+          {
+           "left": {
+            "indicator": {
+             "name": "stoch",
+             "interval": "1day",
+             "output": "slow_k"
+            }
+           },
+           "op": "crosses_below",
+           "right": {
+            "indicator": {
+             "name": "stoch",
+             "interval": "1day",
+             "output": "slow_d"
+            }
+           }
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "match": true,
+   "status": "ok",
+   "engine": [
+    [
+     "JPM",
+     "2026-11-20"
+    ],
+    [
+     "JPM",
+     "2026-12-07"
+    ]
+   ],
+   "reference": [
+    [
+     "JPM",
+     "2026-11-20"
+    ],
+    [
+     "JPM",
+     "2026-12-07"
+    ]
+   ],
+   "engine_dropped": [],
+   "reference_dropped": [],
+   "info": {
+    "rule_id": "r_01a269cb-e0ba-7878-91d5-4f5645f18a49",
+    "days": 30
+   }
+  },
+  {
+   "id": "R03",
+   "rule": {
+    "name": "ref 03",
+    "symbols": [
+     "JPM",
+     "AAPL",
+     "QQQ"
+    ],
+    "condition": {
+     "all": [
+      {
+       "any": [
+        {
+         "left": {
+          "indicator": {
+           "name": "roc",
+           "interval": "1day",
+           "time_period": 5
+          }
+         },
+         "op": "gt",
+         "right": {
+          "value": 1.17331
+         }
+        },
+        {
+         "left": {
+          "price": {}
+         },
+         "op": "lt",
+         "right": {
+          "value": 315.708
+         }
+        },
+        {
+         "left": {
+          "price": {}
+         },
+         "op": "crosses_above",
+         "right": {
+          "indicator": {
+           "name": "sma",
+           "interval": "1day",
+           "time_period": 50
+          }
+         }
+        }
+       ]
+      },
+      {
+       "left": {
+        "indicator": {
+         "name": "bbands",
+         "interval": "1day",
+         "time_period": 20,
+         "output": "middle_band"
+        }
+       },
+       "op": "gte",
+       "right": {
+        "indicator": {
+         "name": "sma",
+         "interval": "1day",
+         "time_period": 20
+        }
+       }
+      }
+     ]
+    }
+   },
+   "match": true,
+   "status": "ok",
+   "engine": [
+    [
+     "AAPL",
+     "2026-11-04"
+    ],
+    [
+     "AAPL",
+     "2026-11-09"
+    ],
+    [
+     "AAPL",
+     "2026-11-27"
+    ],
+    [
+     "JPM",
+     "2026-11-04"
+    ],
+    [
+     "JPM",
+     "2026-11-09"
+    ],
+    [
+     "JPM",
+     "2026-11-12"
+    ],
+    [
+     "JPM",
+     "2026-11-20"
+    ],
+    [
+     "JPM",
+     "2026-11-30"
+    ],
+    [
+     "JPM",
+     "2026-12-07"
+    ],
+    [
+     "QQQ",
+     "2026-11-12"
+    ],
+    [
+     "QQQ",
+     "2026-11-30"
+    ]
+   ],
+   "reference": [
+    [
+     "AAPL",
+     "2026-11-04"
+    ],
+    [
+     "AAPL",
+     "2026-11-09"
+    ],
+    [
+     "AAPL",
+     "2026-11-27"
+    ],
+    [
+     "JPM",
+     "2026-11-04"
+    ],
+    [
+     "JPM",
+     "2026-11-09"
+    ],
+    [
+     "JPM",
+     "2026-11-12"
+    ],
+    [
+     "JPM",
+     "2026-11-20"
+    ],
+    [
+     "JPM",
+     "2026-11-30"
+    ],
+    [
+     "JPM",
+     "2026-12-07"
+    ],
+    [
+     "QQQ",
+     "2026-11-12"
+    ],
+    [
+     "QQQ",
+     "2026-11-30"
+    ]
+   ],
+   "engine_dropped": [
+    [
+     "JPM",
+     "2026-10-30"
+    ]
+   ],
+   "reference_dropped": [
+    [
+     "JPM",
+     "2026-10-30"
+    ]
+   ],
+   "info": {
+    "rule_id": "r_01a269cb-eaf8-7afa-a6f6-971ff0ec2f6d",
+    "days": 30
+   }
+  },
+  {
+   "id": "R04",
+   "rule": {
+    "name": "ref 04",
+    "symbols": [
+     "AAPL"
+    ],
+    "condition": {
+     "any": [
+      {
+       "all": [
+        {
+         "left": {
+          "value": 52.8141
+         },
+         "op": "lte",
+         "right": {
+          "indicator": {
+           "name": "rsi",
+           "interval": "1day",
+           "time_period": 14
+          }
+         }
+        },
+        {
+         "left": {
+          "indicator": {
+           "name": "sma",
+           "interval": "1day",
+           "time_period": 50
+          }
+         },
+         "op": "crosses_above",
+         "right": {
+          "value": 338.933
+         }
+        },
+        {
+         "left": {
+          "indicator": {
+           "name": "bbands",
+           "interval": "1day",
+           "time_period": 20,
+           "output": "middle_band"
+          }
+         },
+         "op": "crosses_above",
+         "right": {
+          "value": 347.82
+         }
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "left": {
+          "value": 68.3705
+         },
+         "op": "crosses_below",
+         "right": {
+          "indicator": {
+           "name": "stoch",
+           "interval": "1day",
+           "output": "slow_d"
+          }
+         }
+        },
+        {
+         "left": {
+          "price": {}
+         },
+         "op": "crosses_below",
+         "right": {
+          "indicator": {
+           "name": "bbands",
+           "interval": "1day",
+           "time_period": 20,
+           "output": "upper_band"
+          }
+         }
+        },
+        {
+         "left": {
+          "price": {}
+         },
+         "op": "crosses_above",
+         "right": {
+          "value": 352.207
+         }
+        }
+       ]
+      },
+      {
+       "left": {
+        "indicator": {
+         "name": "ema",
+         "interval": "1day",
+         "time_period": 12
+        }
+       },
+       "op": "crosses_below",
+       "right": {
+        "indicator": {
+         "name": "sma",
+         "interval": "1day",
+         "time_period": 20
+        }
+       }
+      }
+     ]
+    }
+   },
+   "match": true,
+   "status": "ok",
+   "engine": [
+    [
+     "AAPL",
+     "2026-11-03"
+    ],
+    [
+     "AAPL",
+     "2026-11-10"
+    ],
+    [
+     "AAPL",
+     "2026-11-18"
+    ],
+    [
+     "AAPL",
+     "2026-11-24"
+    ],
+    [
+     "AAPL",
+     "2026-11-27"
+    ],
+    [
+     "AAPL",
+     "2026-12-04"
+    ],
+    [
+     "AAPL",
+     "2026-12-08"
+    ]
+   ],
+   "reference": [
+    [
+     "AAPL",
+     "2026-11-03"
+    ],
+    [
+     "AAPL",
+     "2026-11-10"
+    ],
+    [
+     "AAPL",
+     "2026-11-18"
+    ],
+    [
+     "AAPL",
+     "2026-11-24"
+    ],
+    [
+     "AAPL",
+     "2026-11-27"
+    ],
+    [
+     "AAPL",
+     "2026-12-04"
+    ],
+    [
+     "AAPL",
+     "2026-12-08"
+    ]
+   ],
+   "engine_dropped": [],
+   "reference_dropped": [],
+   "info": {
+    "rule_id": "r_01a269cb-f630-7010-93bd-d0c267e8ffbe",
+    "days": 30
+   }
+  },
+  {
+   "id": "R05",
+   "rule": {
+    "name": "ref 05",
+    "symbols": [
+     "NVDA",
+     "USD/JPY"
+    ],
+    "condition": {
+     "any": [
+      {
+       "left": {
+        "indicator": {
+         "name": "willr",
+         "interval": "1day",
+         "time_period": 14
+        }
+       },
+       "op": "gte",
+       "right": {
+        "value": -19.7067
+       }
+      },
+      {
+       "any": [
+        {
+         "left": {
+          "price": {}
+         },
+         "op": "lt",
+         "right": {
+          "indicator": {
+           "name": "sma",
+           "interval": "1day",
+           "time_period": 10
+          }
+         }
+        },
+        {
+         "all": [
+          {
+           "left": {
+            "price": {}
+           },
+           "op": "crosses_above",
+           "right": {
+            "value": 152.489
+           }
+          },
+          {
+           "left": {
+            "indicator": {
+             "name": "sma",
+             "interval": "1day",
+             "time_period": 50
+            }
+           },
+           "op": "gte",
+           "right": {
+            "value": 199.223
+           }
+          },
+          {
+           "left": {
+            "indicator": {
+             "name": "sma",
+             "interval": "1day",
+             "time_period": 50
+            }
+           },
+           "op": "gt",
+           "right": {
+            "indicator": {
+             "name": "bbands",
+             "interval": "1day",
+             "time_period": 20,
+             "output": "upper_band"
+            }
+           }
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "match": true,
+   "status": "ok",
+   "engine": [
+    [
+     "NVDA",
+     "2026-11-24"
+    ],
+    [
+     "NVDA",
+     "2026-12-04"
+    ],
+    [
+     "USD/JPY",
+     "2026-11-19"
+    ],
+    [
+     "USD/JPY",
+     "2026-12-01"
+    ],
+    [
+     "USD/JPY",
+     "2026-12-07"
+    ],
+    [
+     "USD/JPY",
+     "2026-12-10"
+    ]
+   ],
+   "reference": [
+    [
+     "NVDA",
+     "2026-11-24"
+    ],
+    [
+     "NVDA",
+     "2026-12-04"
+    ],
+    [
+     "USD/JPY",
+     "2026-11-19"
+    ],
+    [
+     "USD/JPY",
+     "2026-12-01"
+    ],
+    [
+     "USD/JPY",
+     "2026-12-07"
+    ],
+    [
+     "USD/JPY",
+     "2026-12-10"
+    ]
+   ],
+   "engine_dropped": [
+    [
+     "NVDA",
+     "2026-10-30"
+    ],
+    [
+     "USD/JPY",
+     "2026-11-12"
+    ]
+   ],
+   "reference_dropped": [
+    [
+     "NVDA",
+     "2026-10-30"
+    ],
+    [
+     "USD/JPY",
+     "2026-11-12"
+    ]
+   ],
+   "info": {
+    "rule_id": "r_01a269cc-010e-7f0f-8071-e7235f335350",
+    "days": 30
+   }
+  },
+  {
+   "id": "R06",
+   "rule": {
+    "name": "ref 06",
+    "symbols": [
+     "BTC/USD"
+    ],
+    "condition": {
+     "all": [
+      {
+       "all": [
+        {
+         "left": {
+          "indicator": {
+           "name": "macd",
+           "interval": "1day",
+           "output": "macd"
+          }
+         },
+         "op": "crosses_below",
+         "right": {
+          "indicator": {
+           "name": "macd",
+           "interval": "1day",
+           "output": "macd_signal"
+          }
+         }
+        },
+        {
+         "left": {
+          "value": 60712.8
+         },
+         "op": "crosses_below",
+         "right": {
+          "price": {}
+         }
+        }
+       ]
+      },
+      {
+       "left": {
+        "indicator": {
+         "name": "roc",
+         "interval": "1day",
+         "time_period": 5
+        }
+       },
+       "op": "lt",
+       "right": {
+        "value": -2.3909
+       }
+      },
+      {
+       "left": {
+        "price": {}
+       },
+       "op": "gte",
+       "right": {
+        "indicator": {
+         "name": "sma",
+         "interval": "1day",
+         "time_period": 20
+        }
+       }
+      }
+     ]
+    }
+   },
+   "match": true,
+   "status": "ok",
+   "engine": [],
+   "reference": [],
+   "engine_dropped": [],
+   "reference_dropped": [],
+   "info": {
+    "rule_id": "r_01a269cc-0eb7-7f0d-83e0-cee6efa8e77b",
+    "days": 30
+   }
+  },
+  {
+   "id": "R07",
+   "rule": {
+    "name": "ref 07",
+    "symbols": [
+     "NVDA",
+     "SPY",
+     "JPM"
+    ],
+    "condition": {
+     "left": {
+      "indicator": {
+       "name": "bbands",
+       "interval": "1day",
+       "time_period": 20,
+       "output": "lower_band"
+      }
+     },
+     "op": "crosses_above",
+     "right": {
+      "price": {}
+     }
+    }
+   },
+   "match": true,
+   "status": "ok",
+   "engine": [
+    [
+     "JPM",
+     "2026-11-18"
+    ],
+    [
+     "NVDA",
+     "2026-11-05"
+    ],
+    [
+     "NVDA",
+     "2026-11-20"
+    ],
+    [
+     "SPY",
+     "2026-11-05"
+    ],
+    [
+     "SPY",
+     "2026-11-19"
+    ]
+   ],
+   "reference": [
+    [
+     "JPM",
+     "2026-11-18"
+    ],
+    [
+     "NVDA",
+     "2026-11-05"
+    ],
+    [
+     "NVDA",
+     "2026-11-20"
+    ],
+    [
+     "SPY",
+     "2026-11-05"
+    ],
+    [
+     "SPY",
+     "2026-11-19"
+    ]
+   ],
+   "engine_dropped": [
+    [
+     "SPY",
+     "2026-10-30"
+    ]
+   ],
+   "reference_dropped": [
+    [
+     "SPY",
+     "2026-10-30"
+    ]
+   ],
+   "info": {
+    "rule_id": "r_01a269cc-1bbe-7f41-a076-eb3cc0116e39",
+    "days": 30
+   }
+  },
+  {
+   "id": "R08",
+   "rule": {
+    "name": "ref 08",
+    "symbols": [
+     "JPM"
+    ],
+    "condition": {
+     "any": [
+      {
+       "left": {
+        "price": {}
+       },
+       "op": "lt",
+       "right": {
+        "indicator": {
+         "name": "sma",
+         "interval": "1day",
+         "time_period": 20
+        }
+       }
+      },
+      {
+       "all": [
+        {
+         "left": {
+          "indicator": {
+           "name": "stoch",
+           "interval": "1day",
+           "output": "slow_k"
+          }
+         },
+         "op": "lte",
+         "right": {
+          "indicator": {
+           "name": "stoch",
+           "interval": "1day",
+           "output": "slow_d"
+          }
+         }
+        },
+        {
+         "left": {
+          "price": {}
+         },
+         "op": "crosses_below",
+         "right": {
+          "value": 336.647
+         }
+        },
+        {
+         "left": {
+          "indicator": {
+           "name": "macd",
+           "interval": "1day",
+           "fast_period": 8,
+           "slow_period": 21,
+           "signal_period": 5,
+           "output": "macd_hist"
+          }
+         },
+         "op": "crosses_below",
+         "right": {
+          "value": -0.394343
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "match": true,
+   "status": "ok",
+   "engine": [
+    [
+     "JPM",
+     "2026-11-06"
+    ],
+    [
+     "JPM",
+     "2026-11-16"
+    ]
+   ],
+   "reference": [
+    [
+     "JPM",
+     "2026-11-06"
+    ],
+    [
+     "JPM",
+     "2026-11-16"
+    ]
+   ],
+   "engine_dropped": [],
+   "reference_dropped": [],
+   "info": {
+    "rule_id": "r_01a269cc-27f3-7eae-bde5-cbbc779883e5",
+    "days": 30
+   }
+  },
+  {
+   "id": "R09",
+   "rule": {
+    "name": "ref 09",
+    "symbols": [
+     "ETH/USD",
+     "GBP/USD",
+     "MSFT"
+    ],
+    "condition": {
+     "left": {
+      "value": 1.31568
+     },
+     "op": "gte",
+     "right": {
+      "indicator": {
+       "name": "ema",
+       "interval": "1day",
+       "time_period": 20
+      }
+     }
+    }
+   },
+   "match": true,
+   "status": "ok",
+   "engine": [
+    [
+     "GBP/USD",
+     "2026-11-30"
+    ]
+   ],
+   "reference": [
+    [
+     "GBP/USD",
+     "2026-11-30"
+    ]
+   ],
+   "engine_dropped": [],
+   "reference_dropped": [],
+   "info": {
+    "rule_id": "r_01a269cc-3264-7594-91be-7465f781074d",
+    "days": 30
+   }
+  },
+  {
+   "id": "R10",
+   "rule": {
+    "name": "ref 10",
+    "symbols": [
+     "SPY",
+     "AMZN",
+     "GBP/USD"
+    ],
+    "condition": {
+     "all": [
+      {
+       "all": [
+        {
+         "all": [
+          {
+           "left": {
+            "indicator": {
+             "name": "roc",
+             "interval": "1day",
+             "time_period": 5
+            }
+           },
+           "op": "crosses_above",
+           "right": {
+            "value": -0.575525
+           }
+          },
+          {
+           "left": {
+            "value": 739.17999
+           },
+           "op": "gte",
+           "right": {
+            "price": {}
+           }
+          }
+         ]
+        },
+        {
+         "any": [
+          {
+           "left": {
+            "indicator": {
+             "name": "sma",
+             "interval": "1day",
+             "time_period": 20
+            }
+           },
+           "op": "lte",
+           "right": {
+            "value": 733.753
+           }
+          },
+          {
+           "left": {
+            "indicator": {
+             "name": "stoch",
+             "interval": "1day",
+             "output": "slow_d"
+            }
+           },
+           "op": "crosses_above",
+           "right": {
+            "value": 63.2927
+           }
+          },
+          {
+           "left": {
+            "indicator": {
+             "name": "adx",
+             "interval": "1day",
+             "time_period": 14
+            }
+           },
+           "op": "crosses_above",
+           "right": {
+            "value": 17.4337
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "left": {
+        "indicator": {
+         "name": "ema",
+         "interval": "1day",
+         "time_period": 20
+        }
+       },
+       "op": "lt",
+       "right": {
+        "price": {}
+       }
+      }
+     ]
+    }
+   },
+   "match": true,
+   "status": "ok",
+   "engine": [
+    [
+     "AMZN",
+     "2026-11-04"
+    ],
+    [
+     "AMZN",
+     "2026-11-18"
+    ],
+    [
+     "AMZN",
+     "2026-11-30"
+    ]
+   ],
+   "reference": [
+    [
+     "AMZN",
+     "2026-11-04"
+    ],
+    [
+     "AMZN",
+     "2026-11-18"
+    ],
+    [
+     "AMZN",
+     "2026-11-30"
+    ]
+   ],
+   "engine_dropped": [],
+   "reference_dropped": [],
+   "info": {
+    "rule_id": "r_01a269cc-3ca6-7aab-8d2b-c10361d55f9d",
+    "days": 30
+   }
+  },
+  {
+   "id": "R11",
+   "rule": {
+    "name": "ref 11",
+    "symbols": [
+     "AMZN",
+     "SPY"
+    ],
+    "condition": {
+     "left": {
+      "indicator": {
+       "name": "cci",
+       "interval": "1day",
+       "time_period": 20
+      }
+     },
+     "op": "gt",
+     "right": {
+      "value": -121.701
+     }
+    }
+   },
+   "match": true,
+   "status": "ok",
+   "engine": [
+    [
+     "AMZN",
+     "2026-11-27"
+    ],
+    [
+     "SPY",
+     "2026-11-04"
+    ],
+    [
+     "SPY",
+     "2026-11-09"
+    ],
+    [
+     "SPY",
+     "2026-11-23"
+    ],
+    [
+     "SPY",
+     "2026-11-27"
+    ]
+   ],
+   "reference": [
+    [
+     "AMZN",
+     "2026-11-27"
+    ],
+    [
+     "SPY",
+     "2026-11-04"
+    ],
+    [
+     "SPY",
+     "2026-11-09"
+    ],
+    [
+     "SPY",
+     "2026-11-23"
+    ],
+    [
+     "SPY",
+     "2026-11-27"
+    ]
+   ],
+   "engine_dropped": [
+    [
+     "AMZN",
+     "2026-11-02"
+    ]
+   ],
+   "reference_dropped": [
+    [
+     "AMZN",
+     "2026-11-02"
+    ]
+   ],
+   "info": {
+    "rule_id": "r_01a269cc-46c4-7574-a258-ced3ea61d7fc",
+    "days": 30
+   }
+  },
+  {
+   "id": "R12",
+   "rule": {
+    "name": "ref 12",
+    "symbols": [
+     "BTC/USD"
+    ],
+    "condition": {
+     "left": {
+      "price": {}
+     },
+     "op": "crosses_below",
+     "right": {
+      "value": 59827.1
+     }
+    }
+   },
+   "match": true,
+   "status": "ok",
+   "engine": [
+    [
+     "BTC/USD",
+     "2026-11-20"
+    ],
+    [
+     "BTC/USD",
+     "2026-11-28"
+    ],
+    [
+     "BTC/USD",
+     "2026-11-30"
+    ]
+   ],
+   "reference": [
+    [
+     "BTC/USD",
+     "2026-11-20"
+    ],
+    [
+     "BTC/USD",
+     "2026-11-28"
+    ],
+    [
+     "BTC/USD",
+     "2026-11-30"
+    ]
+   ],
+   "engine_dropped": [],
+   "reference_dropped": [],
+   "info": {
+    "rule_id": "r_01a269cc-54d3-7852-b2eb-9444e410aa68",
+    "days": 30
+   }
+  },
+  {
+   "id": "R13",
+   "rule": {
+    "name": "ref 13",
+    "symbols": [
+     "XOM",
+     "AMZN"
+    ],
+    "condition": {
+     "left": {
+      "value": 155.711
+     },
+     "op": "lte",
+     "right": {
+      "indicator": {
+       "name": "bbands",
+       "interval": "1day",
+       "time_period": 20,
+       "output": "lower_band"
+      }
+     }
+    }
+   },
+   "match": true,
+   "status": "ok",
+   "engine": [],
+   "reference": [],
+   "engine_dropped": [
+    [
+     "AMZN",
+     "2026-10-30"
+    ],
+    [
+     "XOM",
+     "2026-10-30"
+    ]
+   ],
+   "reference_dropped": [
+    [
+     "AMZN",
+     "2026-10-30"
+    ],
+    [
+     "XOM",
+     "2026-10-30"
+    ]
+   ],
+   "info": {
+    "rule_id": "r_01a269cc-5efb-7b01-bbf3-2ef55dbdf0ef",
+    "days": 30
+   }
+  },
+  {
+   "id": "R14",
+   "rule": {
+    "name": "ref 14",
+    "symbols": [
+     "GBP/USD",
+     "SPY"
+    ],
+    "condition": {
+     "left": {
+      "value": 733.0
+     },
+     "op": "lt",
+     "right": {
+      "price": {}
+     }
+    }
+   },
+   "match": true,
+   "status": "ok",
+   "engine": [
+    [
+     "SPY",
+     "2026-11-06"
+    ],
+    [
+     "SPY",
+     "2026-12-01"
+    ]
+   ],
+   "reference": [
+    [
+     "SPY",
+     "2026-11-06"
+    ],
+    [
+     "SPY",
+     "2026-12-01"
+    ]
+   ],
+   "engine_dropped": [
+    [
+     "SPY",
+     "2026-10-30"
+    ]
+   ],
+   "reference_dropped": [
+    [
+     "SPY",
+     "2026-10-30"
+    ]
+   ],
+   "info": {
+    "rule_id": "r_01a269cc-6995-7de0-a072-ad75abb34f19",
+    "days": 30
+   }
+  },
+  {
+   "id": "R15",
+   "rule": {
+    "name": "ref 15",
+    "symbols": [
+     "AAPL"
+    ],
+    "condition": {
+     "left": {
+      "indicator": {
+       "name": "bbands",
+       "interval": "1day",
+       "time_period": 20,
+       "output": "lower_band"
+      }
+     },
+     "op": "lt",
+     "right": {
+      "value": 335.52
+     }
+    }
+   },
+   "match": true,
+   "status": "ok",
+   "engine": [
+    [
+     "AAPL",
+     "2026-11-11"
+    ]
+   ],
+   "reference": [
+    [
+     "AAPL",
+     "2026-11-11"
+    ]
+   ],
+   "engine_dropped": [
+    [
+     "AAPL",
+     "2026-10-30"
+    ]
+   ],
+   "reference_dropped": [
+    [
+     "AAPL",
+     "2026-10-30"
+    ]
+   ],
+   "info": {
+    "rule_id": "r_01a269cc-74e0-7771-ba47-a047fc611833",
+    "days": 30
+   }
+  },
+  {
+   "id": "R16",
+   "rule": {
+    "name": "ref 16",
+    "symbols": [
+     "AMZN"
+    ],
+    "condition": {
+     "any": [
+      {
+       "left": {
+        "value": -1.49552
+       },
+       "op": "gt",
+       "right": {
+        "indicator": {
+         "name": "macd",
+         "interval": "1day",
+         "fast_period": 8,
+         "slow_period": 21,
+         "signal_period": 5,
+         "output": "macd_hist"
+        }
+       }
+      },
+      {
+       "all": [
+        {
+         "left": {
+          "price": {}
+         },
+         "op": "gt",
+         "right": {
+          "value": 252.677
+         }
+        },
+        {
+         "all": [
+          {
+           "left": {
+            "indicator": {
+             "name": "bbands",
+             "interval": "1day",
+             "time_period": 20,
+             "output": "lower_band"
+            }
+           },
+           "op": "gt",
+           "right": {
+            "value": 240.306
+           }
+          },
+          {
+           "left": {
+            "price": {}
+           },
+           "op": "crosses_below",
+           "right": {
+            "value": 254.777
+           }
+          },
+          {
+           "left": {
+            "indicator": {
+             "name": "macd",
+             "interval": "1day",
+             "output": "macd"
+            }
+           },
+           "op": "gte",
+           "right": {
+            "value": -0.567294
+           }
+          }
+         ]
+        },
+        {
+         "left": {
+          "indicator": {
+           "name": "bbands",
+           "interval": "1day",
+           "time_period": 20,
+           "output": "upper_band"
+          }
+         },
+         "op": "gte",
+         "right": {
+          "price": {}
+         }
+        }
+       ]
+      },
+      {
+       "left": {
+        "indicator": {
+         "name": "bbands",
+         "interval": "1day",
+         "time_period": 20,
+         "output": "upper_band"
+        }
+       },
+       "op": "gte",
+       "right": {
+        "value": 274.525
+       }
+      }
+     ]
+    }
+   },
+   "match": true,
+   "status": "ok",
+   "engine": [
+    [
+     "AMZN",
+     "2026-11-13"
+    ],
+    [
+     "AMZN",
+     "2026-11-18"
+    ],
+    [
+     "AMZN",
+     "2026-12-04"
+    ]
+   ],
+   "reference": [
+    [
+     "AMZN",
+     "2026-11-13"
+    ],
+    [
+     "AMZN",
+     "2026-11-18"
+    ],
+    [
+     "AMZN",
+     "2026-12-04"
+    ]
+   ],
+   "engine_dropped": [
+    [
+     "AMZN",
+     "2026-10-30"
+    ]
+   ],
+   "reference_dropped": [
+    [
+     "AMZN",
+     "2026-10-30"
+    ]
+   ],
+   "info": {
+    "rule_id": "r_01a269cc-7fd1-7180-ae3b-75f91c65f1a9",
+    "days": 30
+   }
+  },
+  {
+   "id": "R17",
+   "rule": {
+    "name": "ref 17",
+    "symbols": [
+     "SPY",
+     "GBP/USD"
+    ],
+    "condition": {
+     "any": [
+      {
+       "all": [
+        {
+         "any": [
+          {
+           "left": {
+            "indicator": {
+             "name": "adx",
+             "interval": "1day",
+             "time_period": 14
+            }
+           },
+           "op": "gte",
+           "right": {
+            "value": 41.5128
+           }
+          },
+          {
+           "left": {
+            "price": {}
+           },
+           "op": "gte",
+           "right": {
+            "indicator": {
+             "name": "bbands",
+             "interval": "1day",
+             "time_period": 20,
+             "output": "upper_band"
+            }
+           }
+          }
+         ]
+        },
+        {
+         "all": [
+          {
+           "left": {
+            "indicator": {
+             "name": "ema",
+             "interval": "1day",
+             "time_period": 20
+            }
+           },
+           "op": "crosses_above",
+           "right": {
+            "price": {}
+           }
+          },
+          {
+           "left": {
+            "price": {}
+           },
+           "op": "lt",
+           "right": {
+            "value": 1.3102
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "left": {
+        "indicator": {
+         "name": "ema",
+         "interval": "1day",
+         "time_period": 12
+        }
+       },
+       "op": "gt",
+       "right": {
+        "price": {}
+       }
+      }
+     ]
+    }
+   },
+   "match": true,
+   "status": "ok",
+   "engine": [
+    [
+     "GBP/USD",
+     "2026-12-10"
+    ],
+    [
+     "SPY",
+     "2026-11-05"
+    ],
+    [
+     "SPY",
+     "2026-11-13"
+    ],
+    [
+     "SPY",
+     "2026-12-04"
+    ]
+   ],
+   "reference": [
+    [
+     "GBP/USD",
+     "2026-12-10"
+    ],
+    [
+     "SPY",
+     "2026-11-05"
+    ],
+    [
+     "SPY",
+     "2026-11-13"
+    ],
+    [
+     "SPY",
+     "2026-12-04"
+    ]
+   ],
+   "engine_dropped": [
+    [
+     "GBP/USD",
+     "2026-11-12"
+    ],
+    [
+     "SPY",
+     "2026-10-30"
+    ]
+   ],
+   "reference_dropped": [
+    [
+     "GBP/USD",
+     "2026-11-12"
+    ],
+    [
+     "SPY",
+     "2026-10-30"
+    ]
+   ],
+   "info": {
+    "rule_id": "r_01a269cc-8a8f-737f-9b31-58fac6621731",
+    "days": 30
+   }
+  },
+  {
+   "id": "R18",
+   "rule": {
+    "name": "ref 18",
+    "symbols": [
+     "XOM"
+    ],
+    "condition": {
+     "any": [
+      {
+       "all": [
+        {
+         "left": {
+          "value": 162.077
+         },
+         "op": "crosses_below",
+         "right": {
+          "price": {}
+         }
+        },
+        {
+         "left": {
+          "indicator": {
+           "name": "bbands",
+           "interval": "1day",
+           "time_period": 20,
+           "output": "lower_band"
+          }
+         },
+         "op": "crosses_below",
+         "right": {
+          "price": {}
+         }
+        }
+       ]
+      },
+      {
+       "left": {
+        "value": 44.9467
+       },
+       "op": "lt",
+       "right": {
+        "indicator": {
+         "name": "rsi",
+         "interval": "1day",
+         "time_period": 14
+        }
+       }
+      },
+      {
+       "any": [
+        {
+         "left": {
+          "price": {}
+         },
+         "op": "gte",
+         "right": {
+          "value": 166.619
+         }
+        },
+        {
+         "left": {
+          "indicator": {
+           "name": "sma",
+           "interval": "1day",
+           "time_period": 50
+          }
+         },
+         "op": "crosses_below",
+         "right": {
+          "indicator": {
+           "name": "bbands",
+           "interval": "1day",
+           "time_period": 20,
+           "output": "upper_band"
+          }
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "match": true,
+   "status": "ok",
+   "engine": [
+    [
+     "XOM",
+     "2026-11-11"
+    ],
+    [
+     "XOM",
+     "2026-12-02"
+    ],
+    [
+     "XOM",
+     "2026-12-08"
+    ]
+   ],
+   "reference": [
+    [
+     "XOM",
+     "2026-11-11"
+    ],
+    [
+     "XOM",
+     "2026-12-02"
+    ],
+    [
+     "XOM",
+     "2026-12-08"
+    ]
+   ],
+   "engine_dropped": [
+    [
+     "XOM",
+     "2026-10-30"
+    ]
+   ],
+   "reference_dropped": [
+    [
+     "XOM",
+     "2026-10-30"
+    ]
+   ],
+   "info": {
+    "rule_id": "r_01a269cc-948d-7b70-9141-d81082e9c238",
+    "days": 30
+   }
+  },
+  {
+   "id": "R19",
+   "rule": {
+    "name": "ref 19",
+    "symbols": [
+     "EUR/USD"
+    ],
+    "condition": {
+     "left": {
+      "indicator": {
+       "name": "stoch",
+       "interval": "1day",
+       "output": "slow_k"
+      }
+     },
+     "op": "gt",
+     "right": {
+      "value": 7.08207
+     }
+    }
+   },
+   "match": true,
+   "status": "ok",
+   "engine": [
+    [
+     "EUR/USD",
+     "2026-11-17"
+    ],
+    [
+     "EUR/USD",
+     "2026-11-24"
+    ],
+    [
+     "EUR/USD",
+     "2026-12-03"
+    ],
+    [
+     "EUR/USD",
+     "2026-12-11"
+    ]
+   ],
+   "reference": [
+    [
+     "EUR/USD",
+     "2026-11-17"
+    ],
+    [
+     "EUR/USD",
+     "2026-11-24"
+    ],
+    [
+     "EUR/USD",
+     "2026-12-03"
+    ],
+    [
+     "EUR/USD",
+     "2026-12-11"
+    ]
+   ],
+   "engine_dropped": [],
+   "reference_dropped": [],
+   "info": {
+    "rule_id": "r_01a269cc-9f11-7e52-b0c1-1ba4e8fa5e12",
+    "days": 30
+   }
+  },
+  {
+   "id": "R20",
+   "rule": {
+    "name": "ref 20",
+    "symbols": [
+     "NVDA",
+     "EUR/USD",
+     "USD/JPY"
+    ],
+    "condition": {
+     "all": [
+      {
+       "all": [
+        {
+         "left": {
+          "price": {}
+         },
+         "op": "crosses_below",
+         "right": {
+          "value": 159.574
+         }
+        },
+        {
+         "left": {
+          "indicator": {
+           "name": "sma",
+           "interval": "1day",
+           "time_period": 20
+          }
+         },
+         "op": "crosses_above",
+         "right": {
+          "price": {}
+         }
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "left": {
+          "indicator": {
+           "name": "sma",
+           "interval": "1day",
+           "time_period": 50
+          }
+         },
+         "op": "crosses_above",
+         "right": {
+          "price": {}
+         }
+        },
+        {
+         "left": {
+          "indicator": {
+           "name": "macd",
+           "interval": "1day",
+           "output": "macd"
+          }
+         },
+         "op": "crosses_above",
+         "right": {
+          "value": -0.00611081
+         }
+        }
+       ]
+      },
+      {
+       "left": {
+        "value": 152.657
+       },
+       "op": "crosses_below",
+       "right": {
+        "price": {}
+       }
+      }
+     ]
+    }
+   },
+   "match": true,
+   "status": "ok",
+   "engine": [],
+   "reference": [],
+   "engine_dropped": [],
+   "reference_dropped": [],
+   "info": {
+    "rule_id": "r_01a269cc-aa34-71a1-ba9e-178b76d62664",
+    "days": 30
+   }
+  },
+  {
+   "id": "R21",
+   "rule": {
+    "name": "ref 21",
+    "symbols": [
+     "NVDA",
+     "AMZN"
+    ],
+    "condition": {
+     "left": {
+      "value": 154.23
+     },
+     "op": "gt",
+     "right": {
+      "price": {}
+     }
+    }
+   },
+   "match": true,
+   "status": "ok",
+   "engine": [
+    [
+     "NVDA",
+     "2026-11-18"
+    ],
+    [
+     "NVDA",
+     "2026-11-25"
+    ],
+    [
+     "NVDA",
+     "2026-12-02"
+    ]
+   ],
+   "reference": [
+    [
+     "NVDA",
+     "2026-11-18"
+    ],
+    [
+     "NVDA",
+     "2026-11-25"
+    ],
+    [
+     "NVDA",
+     "2026-12-02"
+    ]
+   ],
+   "engine_dropped": [],
+   "reference_dropped": [],
+   "info": {
+    "rule_id": "r_01a269cc-b535-770f-aa75-893fb2c037d2",
+    "days": 30
+   }
+  },
+  {
+   "id": "R22",
+   "rule": {
+    "name": "ref 22",
+    "symbols": [
+     "NVDA",
+     "ETH/USD"
+    ],
+    "condition": {
+     "any": [
+      {
+       "all": [
+        {
+         "left": {
+          "price": {}
+         },
+         "op": "crosses_below",
+         "right": {
+          "value": 1654.1
+         }
+        },
+        {
+         "left": {
+          "indicator": {
+           "name": "rsi",
+           "interval": "1day",
+           "time_period": 7
+          }
+         },
+         "op": "lte",
+         "right": {
+          "value": 33.2437
+         }
+        }
+       ]
+      },
+      {
+       "left": {
+        "price": {}
+       },
+       "op": "lt",
+       "right": {
+        "value": 148.566
+       }
+      },
+      {
+       "left": {
+        "indicator": {
+         "name": "stoch",
+         "interval": "1day",
+         "output": "slow_k"
+        }
+       },
+       "op": "lte",
+       "right": {
+        "indicator": {
+         "name": "stoch",
+         "interval": "1day",
+         "output": "slow_d"
+        }
+       }
+      }
+     ]
+    }
+   },
+   "match": true,
+   "status": "ok",
+   "engine": [
+    [
+     "ETH/USD",
+     "2026-11-17"
+    ],
+    [
+     "ETH/USD",
+     "2026-11-24"
+    ],
+    [
+     "ETH/USD",
+     "2026-11-28"
+    ],
+    [
+     "ETH/USD",
+     "2026-12-02"
+    ],
+    [
+     "ETH/USD",
+     "2026-12-10"
+    ],
+    [
+     "NVDA",
+     "2026-11-04"
+    ],
+    [
+     "NVDA",
+     "2026-11-10"
+    ],
+    [
+     "NVDA",
+     "2026-11-16"
+    ],
+    [
+     "NVDA",
+     "2026-11-25"
+    ],
+    [
+     "NVDA",
+     "2026-12-03"
+    ]
+   ],
+   "reference": [
+    [
+     "ETH/USD",
+     "2026-11-17"
+    ],
+    [
+     "ETH/USD",
+     "2026-11-24"
+    ],
+    [
+     "ETH/USD",
+     "2026-11-28"
+    ],
+    [
+     "ETH/USD",
+     "2026-12-02"
+    ],
+    [
+     "ETH/USD",
+     "2026-12-10"
+    ],
+    [
+     "NVDA",
+     "2026-11-04"
+    ],
+    [
+     "NVDA",
+     "2026-11-10"
+    ],
+    [
+     "NVDA",
+     "2026-11-16"
+    ],
+    [
+     "NVDA",
+     "2026-11-25"
+    ],
+    [
+     "NVDA",
+     "2026-12-03"
+    ]
+   ],
+   "engine_dropped": [
+    [
+     "ETH/USD",
+     "2026-11-12"
+    ],
+    [
+     "NVDA",
+     "2026-10-30"
+    ]
+   ],
+   "reference_dropped": [
+    [
+     "ETH/USD",
+     "2026-11-12"
+    ],
+    [
+     "NVDA",
+     "2026-10-30"
+    ]
+   ],
+   "info": {
+    "rule_id": "r_01a269cc-c03b-7dda-ad76-bb6f594b6b21",
+    "days": 30
+   }
+  },
+  {
+   "id": "R23",
+   "rule": {
+    "name": "ref 23",
+    "symbols": [
+     "AAPL"
+    ],
+    "condition": {
+     "all": [
+      {
+       "left": {
+        "indicator": {
+         "name": "roc",
+         "interval": "1day",
+         "time_period": 5
+        }
+       },
+       "op": "gt",
+       "right": {
+        "value": -1.34092
+       }
+      },
+      {
+       "any": [
+        {
+         "left": {
+          "price": {}
+         },
+         "op": "gt",
+         "right": {
+          "indicator": {
+           "name": "bbands",
+           "interval": "1day",
+           "time_period": 20,
+           "output": "lower_band"
+          }
+         }
+        },
+        {
+         "left": {
+          "indicator": {
+           "name": "rsi",
+           "interval": "1day",
+           "time_period": 14
+          }
+         },
+         "op": "crosses_above",
+         "right": {
+          "value": 52.2767
+         }
+        },
+        {
+         "left": {
+          "price": {}
+         },
+         "op": "crosses_above",
+         "right": {
+          "value": 351.031
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "match": true,
+   "status": "ok",
+   "engine": [
+    [
+     "AAPL",
+     "2026-11-04"
+    ],
+    [
+     "AAPL",
+     "2026-11-06"
+    ],
+    [
+     "AAPL",
+     "2026-11-23"
+    ],
+    [
+     "AAPL",
+     "2026-12-07"
+    ]
+   ],
+   "reference": [
+    [
+     "AAPL",
+     "2026-11-04"
+    ],
+    [
+     "AAPL",
+     "2026-11-06"
+    ],
+    [
+     "AAPL",
+     "2026-11-23"
+    ],
+    [
+     "AAPL",
+     "2026-12-07"
+    ]
+   ],
+   "engine_dropped": [
+    [
+     "AAPL",
+     "2026-10-30"
+    ]
+   ],
+   "reference_dropped": [
+    [
+     "AAPL",
+     "2026-10-30"
+    ]
+   ],
+   "info": {
+    "rule_id": "r_01a269cc-ca3a-74ae-9f77-056a0f94cdcb",
+    "days": 30
+   }
+  },
+  {
+   "id": "R24",
+   "rule": {
+    "name": "ref 24",
+    "symbols": [
+     "EUR/USD"
+    ],
+    "condition": {
+     "all": [
+      {
+       "any": [
+        {
+         "left": {
+          "indicator": {
+           "name": "stoch",
+           "interval": "1day",
+           "output": "slow_d"
+          }
+         },
+         "op": "crosses_below",
+         "right": {
+          "indicator": {
+           "name": "stoch",
+           "interval": "1day",
+           "output": "slow_k"
+          }
+         }
+        },
+        {
+         "all": [
+          {
+           "left": {
+            "indicator": {
+             "name": "rsi",
+             "interval": "1day",
+             "time_period": 7
+            }
+           },
+           "op": "lte",
+           "right": {
+            "value": 31.0354
+           }
+          },
+          {
+           "left": {
+            "indicator": {
+             "name": "bbands",
+             "interval": "1day",
+             "time_period": 20,
+             "output": "lower_band"
+            }
+           },
+           "op": "lt",
+           "right": {
+            "price": {}
+           }
+          }
+         ]
+        },
+        {
+         "any": [
+          {
+           "left": {
+            "indicator": {
+             "name": "macd",
+             "interval": "1day",
+             "fast_period": 8,
+             "slow_period": 21,
+             "signal_period": 5,
+             "output": "macd_hist"
+            }
+           },
+           "op": "crosses_below",
+           "right": {
+            "value": 1.12813e-05
+           }
+          },
+          {
+           "left": {
+            "indicator": {
+             "name": "macd",
+             "interval": "1day",
+             "output": "macd"
+            }
+           },
+           "op": "lte",
+           "right": {
+            "indicator": {
+             "name": "macd",
+             "interval": "1day",
+             "output": "macd_signal"
+            }
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "left": {
+        "indicator": {
+         "name": "willr",
+         "interval": "1day",
+         "time_period": 14
+        }
+       },
+       "op": "crosses_above",
+       "right": {
+        "value": -94.0042
+       }
+      },
+      {
+       "any": [
+        {
+         "all": [
+          {
+           "left": {
+            "indicator": {
+             "name": "sma",
+             "interval": "1day",
+             "time_period": 50
+            }
+           },
+           "op": "gte",
+           "right": {
+            "indicator": {
+             "name": "bbands",
+             "interval": "1day",
+             "time_period": 20,
+             "output": "upper_band"
+            }
+           }
+          },
+          {
+           "left": {
+            "indicator": {
+             "name": "bbands",
+             "interval": "1day",
+             "time_period": 20,
+             "output": "lower_band"
+            }
+           },
+           "op": "crosses_below",
+           "right": {
+            "price": {}
+           }
+          },
+          {
+           "left": {
+            "indicator": {
+             "name": "bbands",
+             "interval": "1day",
+             "time_period": 20,
+             "output": "lower_band"
+            }
+           },
+           "op": "gt",
+           "right": {
+            "price": {}
+           }
+          }
+         ]
+        },
+        {
+         "left": {
+          "price": {}
+         },
+         "op": "gte",
+         "right": {
+          "value": 1.0974
+         }
+        },
+        {
+         "any": [
+          {
+           "left": {
+            "value": -0.000293568
+           },
+           "op": "crosses_above",
+           "right": {
+            "indicator": {
+             "name": "macd",
+             "interval": "1day",
+             "fast_period": 8,
+             "slow_period": 21,
+             "signal_period": 5,
+             "output": "macd_hist"
+            }
+           }
+          },
+          {
+           "left": {
+            "price": {}
+           },
+           "op": "crosses_below",
+           "right": {
+            "indicator": {
+             "name": "bbands",
+             "interval": "1day",
+             "time_period": 20,
+             "output": "lower_band"
+            }
+           }
+          },
+          {
+           "left": {
+            "indicator": {
+             "name": "bbands",
+             "interval": "1day",
+             "time_period": 20,
+             "output": "middle_band"
+            }
+           },
+           "op": "crosses_above",
+           "right": {
+            "value": 1.09811
+           }
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "match": true,
+   "status": "ok",
+   "engine": [
+    [
+     "EUR/USD",
+     "2026-11-17"
+    ],
+    [
+     "EUR/USD",
+     "2026-11-19"
+    ]
+   ],
+   "reference": [
+    [
+     "EUR/USD",
+     "2026-11-17"
+    ],
+    [
+     "EUR/USD",
+     "2026-11-19"
+    ]
+   ],
+   "engine_dropped": [],
+   "reference_dropped": [],
+   "info": {
+    "rule_id": "r_01a269cc-d41c-7cfb-9018-ce0639e2a78e",
+    "days": 30
+   }
+  },
+  {
+   "id": "R25",
+   "rule": {
+    "name": "ref 25",
+    "symbols": [
+     "BTC/USD"
+    ],
+    "condition": {
+     "left": {
+      "indicator": {
+       "name": "bbands",
+       "interval": "1day",
+       "time_period": 20,
+       "output": "lower_band"
+      }
+     },
+     "op": "lt",
+     "right": {
+      "value": 54896.0
+     }
+    }
+   },
+   "match": true,
+   "status": "ok",
+   "engine": [
+    [
+     "BTC/USD",
+     "2026-11-25"
+    ],
+    [
+     "BTC/USD",
+     "2026-12-04"
+    ]
+   ],
+   "reference": [
+    [
+     "BTC/USD",
+     "2026-11-25"
+    ],
+    [
+     "BTC/USD",
+     "2026-12-04"
+    ]
+   ],
+   "engine_dropped": [],
+   "reference_dropped": [],
+   "info": {
+    "rule_id": "r_01a269cc-de6b-7d86-96dd-0d7f9991ce54",
+    "days": 30
+   }
+  },
+  {
+   "id": "R26",
+   "rule": {
+    "name": "ref 26",
+    "symbols": [
+     "USD/JPY",
+     "AAPL",
+     "QQQ"
+    ],
+    "condition": {
+     "any": [
+      {
+       "all": [
+        {
+         "any": [
+          {
+           "left": {
+            "indicator": {
+             "name": "bbands",
+             "interval": "1day",
+             "time_period": 20,
+             "output": "upper_band"
+            }
+           },
+           "op": "crosses_below",
+           "right": {
+            "value": 359.594
+           }
+          },
+          {
+           "left": {
+            "value": 353.834
+           },
+           "op": "lte",
+           "right": {
+            "price": {}
+           }
+          }
+         ]
+        },
+        {
+         "all": [
+          {
+           "left": {
+            "price": {}
+           },
+           "op": "crosses_above",
+           "right": {
+            "indicator": {
+             "name": "bbands",
+             "interval": "1day",
+             "time_period": 20,
+             "output": "upper_band"
+            }
+           }
+          },
+          {
+           "left": {
+            "price": {}
+           },
+           "op": "gt",
+           "right": {
+            "value": 653.69
+           }
+          }
+         ]
+        },
+        {
+         "all": [
+          {
+           "left": {
+            "value": 49.9393
+           },
+           "op": "lte",
+           "right": {
+            "indicator": {
+             "name": "cci",
+             "interval": "1day",
+             "time_period": 20
+            }
+           }
+          },
+          {
+           "left": {
+            "value": -1.68743
+           },
+           "op": "lt",
+           "right": {
+            "indicator": {
+             "name": "roc",
+             "interval": "1day",
+             "time_period": 5
+            }
+           }
+          },
+          {
+           "left": {
+            "value": 160.32747
+           },
+           "op": "gt",
+           "right": {
+            "price": {}
+           }
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "left": {
+        "indicator": {
+         "name": "sma",
+         "interval": "1day",
+         "time_period": 10
+        }
+       },
+       "op": "gte",
+       "right": {
+        "value": 697.205
+       }
+      },
+      {
+       "left": {
+        "indicator": {
+         "name": "rsi",
+         "interval": "1day",
+         "time_period": 14
+        }
+       },
+       "op": "crosses_above",
+       "right": {
+        "value": 51.6459
+       }
+      }
+     ]
+    }
+   },
+   "match": true,
+   "status": "ok",
+   "engine": [
+    [
+     "AAPL",
+     "2026-11-04"
+    ],
+    [
+     "AAPL",
+     "2026-11-09"
+    ],
+    [
+     "AAPL",
+     "2026-11-23"
+    ],
+    [
+     "AAPL",
+     "2026-12-08"
+    ],
+    [
+     "USD/JPY",
+     "2026-11-23"
+    ]
+   ],
+   "reference": [
+    [
+     "AAPL",
+     "2026-11-04"
+    ],
+    [
+     "AAPL",
+     "2026-11-09"
+    ],
+    [
+     "AAPL",
+     "2026-11-23"
+    ],
+    [
+     "AAPL",
+     "2026-12-08"
+    ],
+    [
+     "USD/JPY",
+     "2026-11-23"
+    ]
+   ],
+   "engine_dropped": [
+    [
+     "QQQ",
+     "2026-10-30"
+    ]
+   ],
+   "reference_dropped": [
+    [
+     "QQQ",
+     "2026-10-30"
+    ]
+   ],
+   "info": {
+    "rule_id": "r_01a269cc-e8ba-72ea-bd8d-ac303916eb0c",
+    "days": 30
+   }
+  },
+  {
+   "id": "R27",
+   "rule": {
+    "name": "ref 27",
+    "symbols": [
+     "XOM"
+    ],
+    "condition": {
+     "all": [
+      {
+       "left": {
+        "price": {}
+       },
+       "op": "crosses_below",
+       "right": {
+        "value": 164.125
+       }
+      },
+      {
+       "any": [
+        {
+         "left": {
+          "indicator": {
+           "name": "willr",
+           "interval": "1day",
+           "time_period": 14
+          }
+         },
+         "op": "crosses_above",
+         "right": {
+          "value": -75.7948
+         }
+        },
+        {
+         "any": [
+          {
+           "left": {
+            "indicator": {
+             "name": "bbands",
+             "interval": "1day",
+             "time_period": 20,
+             "output": "upper_band"
+            }
+           },
+           "op": "crosses_above",
+           "right": {
+            "price": {}
+           }
+          },
+          {
+           "left": {
+            "value": 160.583
+           },
+           "op": "gte",
+           "right": {
+            "price": {}
+           }
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "match": true,
+   "status": "ok",
+   "engine": [
+    [
+     "XOM",
+     "2026-11-18"
+    ]
+   ],
+   "reference": [
+    [
+     "XOM",
+     "2026-11-18"
+    ]
+   ],
+   "engine_dropped": [],
+   "reference_dropped": [],
+   "info": {
+    "rule_id": "r_01a269cc-f3a9-7d3c-ac5b-4893db93a59e",
+    "days": 30
+   }
+  },
+  {
+   "id": "R28",
+   "rule": {
+    "name": "ref 28",
+    "symbols": [
+     "QQQ",
+     "JPM"
+    ],
+    "condition": {
+     "left": {
+      "indicator": {
+       "name": "ema",
+       "interval": "1day",
+       "time_period": 20
+      }
+     },
+     "op": "gte",
+     "right": {
+      "indicator": {
+       "name": "sma",
+       "interval": "1day",
+       "time_period": 20
+      }
+     }
+    }
+   },
+   "match": true,
+   "status": "ok",
+   "engine": [
+    [
+     "QQQ",
+     "2026-11-27"
+    ]
+   ],
+   "reference": [
+    [
+     "QQQ",
+     "2026-11-27"
+    ]
+   ],
+   "engine_dropped": [
+    [
+     "JPM",
+     "2026-10-30"
+    ]
+   ],
+   "reference_dropped": [
+    [
+     "JPM",
+     "2026-10-30"
+    ]
+   ],
+   "info": {
+    "rule_id": "r_01a269cc-fdc3-740e-a72a-eb4be8d124d8",
+    "days": 30
+   }
+  },
+  {
+   "id": "R29",
+   "rule": {
+    "name": "ref 29",
+    "symbols": [
+     "EUR/USD",
+     "MSFT"
+    ],
+    "condition": {
+     "any": [
+      {
+       "any": [
+        {
+         "left": {
+          "price": {}
+         },
+         "op": "gt",
+         "right": {
+          "indicator": {
+           "name": "sma",
+           "interval": "1day",
+           "time_period": 10
+          }
+         }
+        },
+        {
+         "left": {
+          "value": 1.37648
+         },
+         "op": "crosses_above",
+         "right": {
+          "indicator": {
+           "name": "macd",
+           "interval": "1day",
+           "output": "macd_signal"
+          }
+         }
+        },
+        {
+         "left": {
+          "indicator": {
+           "name": "bbands",
+           "interval": "1day",
+           "time_period": 20,
+           "output": "upper_band"
+          }
+         },
+         "op": "lt",
+         "right": {
+          "indicator": {
+           "name": "bbands",
+           "interval": "1day",
+           "time_period": 20,
+           "output": "lower_band"
+          }
+         }
+        }
+       ]
+      },
+      {
+       "left": {
+        "indicator": {
+         "name": "macd",
+         "interval": "1day",
+         "output": "macd_signal"
+        }
+       },
+       "op": "gt",
+       "right": {
+        "indicator": {
+         "name": "macd",
+         "interval": "1day",
+         "output": "macd"
+        }
+       }
+      }
+     ]
+    }
+   },
+   "match": true,
+   "status": "ok",
+   "engine": [
+    [
+     "EUR/USD",
+     "2026-12-01"
+    ],
+    [
+     "EUR/USD",
+     "2026-12-11"
+    ]
+   ],
+   "reference": [
+    [
+     "EUR/USD",
+     "2026-12-01"
+    ],
+    [
+     "EUR/USD",
+     "2026-12-11"
+    ]
+   ],
+   "engine_dropped": [
+    [
+     "EUR/USD",
+     "2026-11-12"
+    ],
+    [
+     "MSFT",
+     "2026-10-30"
+    ]
+   ],
+   "reference_dropped": [
+    [
+     "EUR/USD",
+     "2026-11-12"
+    ],
+    [
+     "MSFT",
+     "2026-10-30"
+    ]
+   ],
+   "info": {
+    "rule_id": "r_01a269cd-08d2-711c-a8bc-555547d2052a",
+    "days": 30
+   }
+  },
+  {
+   "id": "R30",
+   "rule": {
+    "name": "ref 30",
+    "symbols": [
+     "ETH/USD",
+     "SPY"
+    ],
+    "condition": {
+     "left": {
+      "indicator": {
+       "name": "stoch",
+       "interval": "1day",
+       "output": "slow_k"
+      }
+     },
+     "op": "lte",
+     "right": {
+      "value": 39.4956
+     }
+    }
+   },
+   "match": true,
+   "status": "ok",
+   "engine": [
+    [
+     "ETH/USD",
+     "2026-12-02"
+    ],
+    [
+     "SPY",
+     "2026-11-05"
+    ],
+    [
+     "SPY",
+     "2026-11-16"
+    ],
+    [
+     "SPY",
+     "2026-11-25"
+    ],
+    [
+     "SPY",
+     "2026-12-10"
+    ]
+   ],
+   "reference": [
+    [
+     "ETH/USD",
+     "2026-12-02"
+    ],
+    [
+     "SPY",
+     "2026-11-05"
+    ],
+    [
+     "SPY",
+     "2026-11-16"
+    ],
+    [
+     "SPY",
+     "2026-11-25"
+    ],
+    [
+     "SPY",
+     "2026-12-10"
+    ]
+   ],
+   "engine_dropped": [
+    [
+     "ETH/USD",
+     "2026-11-12"
+    ],
+    [
+     "SPY",
+     "2026-10-30"
+    ]
+   ],
+   "reference_dropped": [
+    [
+     "ETH/USD",
+     "2026-11-12"
+    ],
+    [
+     "SPY",
+     "2026-10-30"
+    ]
+   ],
+   "info": {
+    "rule_id": "r_01a269cd-1459-7d74-b7d6-18bf248e422f",
+    "days": 30
+   }
+  },
+  {
+   "id": "R31",
+   "rule": {
+    "name": "ref 31",
+    "symbols": [
+     "USD/JPY",
+     "JPM"
+    ],
+    "condition": {
+     "any": [
+      {
+       "left": {
+        "indicator": {
+         "name": "stoch",
+         "interval": "1day",
+         "output": "slow_d"
+        }
+       },
+       "op": "gte",
+       "right": {
+        "indicator": {
+         "name": "stoch",
+         "interval": "1day",
+         "output": "slow_k"
+        }
+       }
+      },
+      {
+       "all": [
+        {
+         "left": {
+          "indicator": {
+           "name": "stoch",
+           "interval": "1day",
+           "output": "slow_d"
+          }
+         },
+         "op": "gte",
+         "right": {
+          "indicator": {
+           "name": "stoch",
+           "interval": "1day",
+           "output": "slow_k"
+          }
+         }
+        },
+        {
+         "left": {
+          "indicator": {
+           "name": "stoch",
+           "interval": "1day",
+           "output": "slow_k"
+          }
+         },
+         "op": "lt",
+         "right": {
+          "value": 39.0045
+         }
+        }
+       ]
+      },
+      {
+       "left": {
+        "price": {}
+       },
+       "op": "lt",
+       "right": {
+        "indicator": {
+         "name": "bbands",
+         "interval": "1day",
+         "time_period": 20,
+         "output": "lower_band"
+        }
+       }
+      }
+     ]
+    }
+   },
+   "match": true,
+   "status": "ok",
+   "engine": [
+    [
+     "JPM",
+     "2026-11-03"
+    ],
+    [
+     "JPM",
+     "2026-11-05"
+    ],
+    [
+     "JPM",
+     "2026-11-12"
+    ],
+    [
+     "JPM",
+     "2026-11-16"
+    ],
+    [
+     "JPM",
+     "2026-12-03"
+    ],
+    [
+     "JPM",
+     "2026-12-10"
+    ],
+    [
+     "USD/JPY",
+     "2026-11-20"
+    ],
+    [
+     "USD/JPY",
+     "2026-11-25"
+    ],
+    [
+     "USD/JPY",
+     "2026-12-02"
+    ],
+    [
+     "USD/JPY",
+     "2026-12-06"
+    ],
+    [
+     "USD/JPY",
+     "2026-12-11"
+    ]
+   ],
+   "reference": [
+    [
+     "JPM",
+     "2026-11-03"
+    ],
+    [
+     "JPM",
+     "2026-11-05"
+    ],
+    [
+     "JPM",
+     "2026-11-12"
+    ],
+    [
+     "JPM",
+     "2026-11-16"
+    ],
+    [
+     "JPM",
+     "2026-12-03"
+    ],
+    [
+     "JPM",
+     "2026-12-10"
+    ],
+    [
+     "USD/JPY",
+     "2026-11-20"
+    ],
+    [
+     "USD/JPY",
+     "2026-11-25"
+    ],
+    [
+     "USD/JPY",
+     "2026-12-02"
+    ],
+    [
+     "USD/JPY",
+     "2026-12-06"
+    ],
+    [
+     "USD/JPY",
+     "2026-12-11"
+    ]
+   ],
+   "engine_dropped": [
+    [
+     "JPM",
+     "2026-10-30"
+    ],
+    [
+     "USD/JPY",
+     "2026-11-12"
+    ]
+   ],
+   "reference_dropped": [
+    [
+     "JPM",
+     "2026-10-30"
+    ],
+    [
+     "USD/JPY",
+     "2026-11-12"
+    ]
+   ],
+   "info": {
+    "rule_id": "r_01a269cd-20e7-7ba6-ac29-5c8b89df7031",
+    "days": 30
+   }
+  },
+  {
+   "id": "R32",
+   "rule": {
+    "name": "ref 32",
+    "symbols": [
+     "AAPL",
+     "SPY"
+    ],
+    "condition": {
+     "any": [
+      {
+       "all": [
+        {
+         "left": {
+          "indicator": {
+           "name": "sma",
+           "interval": "1day",
+           "time_period": 10
+          }
+         },
+         "op": "crosses_above",
+         "right": {
+          "value": 747.854
+         }
+        },
+        {
+         "left": {
+          "indicator": {
+           "name": "macd",
+           "interval": "1day",
+           "fast_period": 8,
+           "slow_period": 21,
+           "signal_period": 5,
+           "output": "macd_hist"
+          }
+         },
+         "op": "crosses_below",
+         "right": {
+          "value": -0.0034691
+         }
+        }
+       ]
+      },
+      {
+       "any": [
+        {
+         "left": {
+          "indicator": {
+           "name": "sma",
+           "interval": "1day",
+           "time_period": 20
+          }
+         },
+         "op": "lte",
+         "right": {
+          "indicator": {
+           "name": "bbands",
+           "interval": "1day",
+           "time_period": 20,
+           "output": "lower_band"
+          }
+         }
+        },
+        {
+         "left": {
+          "indicator": {
+           "name": "sma",
+           "interval": "1day",
+           "time_period": 20
+          }
+         },
+         "op": "gt",
+         "right": {
+          "value": 349.622
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "match": true,
+   "status": "ok",
+   "engine": [
+    [
+     "AAPL",
+     "2026-12-01"
+    ]
+   ],
+   "reference": [
+    [
+     "AAPL",
+     "2026-12-01"
+    ]
+   ],
+   "engine_dropped": [
+    [
+     "SPY",
+     "2026-10-30"
+    ]
+   ],
+   "reference_dropped": [
+    [
+     "SPY",
+     "2026-10-30"
+    ]
+   ],
+   "info": {
+    "rule_id": "r_01a269cd-2ce7-7c81-a5fe-b5a8fc4400ee",
+    "days": 30
+   }
+  },
+  {
+   "id": "R33",
+   "rule": {
+    "name": "ref 33",
+    "symbols": [
+     "MSFT"
+    ],
+    "condition": {
+     "left": {
+      "indicator": {
+       "name": "macd",
+       "interval": "1day",
+       "fast_period": 8,
+       "slow_period": 21,
+       "signal_period": 5,
+       "output": "macd_hist"
+      }
+     },
+     "op": "crosses_below",
+     "right": {
+      "value": -1.60827
+     }
+    }
+   },
+   "match": true,
+   "status": "ok",
+   "engine": [
+    [
+     "MSFT",
+     "2026-11-16"
+    ],
+    [
+     "MSFT",
+     "2026-12-01"
+    ],
+    [
+     "MSFT",
+     "2026-12-03"
+    ],
+    [
+     "MSFT",
+     "2026-12-10"
+    ]
+   ],
+   "reference": [
+    [
+     "MSFT",
+     "2026-11-16"
+    ],
+    [
+     "MSFT",
+     "2026-12-01"
+    ],
+    [
+     "MSFT",
+     "2026-12-03"
+    ],
+    [
+     "MSFT",
+     "2026-12-10"
+    ]
+   ],
+   "engine_dropped": [
+    [
+     "MSFT",
+     "2026-11-02"
+    ]
+   ],
+   "reference_dropped": [
+    [
+     "MSFT",
+     "2026-11-02"
+    ]
+   ],
+   "info": {
+    "rule_id": "r_01a269cd-37c5-7082-ba81-7440f30c78aa",
+    "days": 30
+   }
+  },
+  {
+   "id": "R34",
+   "rule": {
+    "name": "ref 34",
+    "symbols": [
+     "GBP/USD",
+     "MSFT"
+    ],
+    "condition": {
+     "left": {
+      "value": 524.719
+     },
+     "op": "gte",
+     "right": {
+      "price": {}
+     }
+    }
+   },
+   "match": true,
+   "status": "ok",
+   "engine": [
+    [
+     "MSFT",
+     "2026-11-11"
+    ]
+   ],
+   "reference": [
+    [
+     "MSFT",
+     "2026-11-11"
+    ]
+   ],
+   "engine_dropped": [
+    [
+     "GBP/USD",
+     "2026-11-12"
+    ],
+    [
+     "MSFT",
+     "2026-10-30"
+    ]
+   ],
+   "reference_dropped": [
+    [
+     "GBP/USD",
+     "2026-11-12"
+    ],
+    [
+     "MSFT",
+     "2026-10-30"
+    ]
+   ],
+   "info": {
+    "rule_id": "r_01a269cd-42c4-740d-8ac8-dd5dc4d994c2",
+    "days": 30
+   }
+  },
+  {
+   "id": "R35",
+   "rule": {
+    "name": "ref 35",
+    "symbols": [
+     "XOM",
+     "MSFT",
+     "JPM"
+    ],
+    "condition": {
+     "left": {
+      "indicator": {
+       "name": "roc",
+       "interval": "1day",
+       "time_period": 5
+      }
+     },
+     "op": "lt",
+     "right": {
+      "value": -3.60239
+     }
+    }
+   },
+   "match": true,
+   "status": "ok",
+   "engine": [
+    [
+     "JPM",
+     "2026-11-18"
+    ],
+    [
+     "JPM",
+     "2026-12-08"
+    ],
+    [
+     "MSFT",
+     "2026-11-11"
+    ],
+    [
+     "MSFT",
+     "2026-11-16"
+    ],
+    [
+     "MSFT",
+     "2026-11-19"
+    ],
+    [
+     "MSFT",
+     "2026-11-25"
+    ],
+    [
+     "MSFT",
+     "2026-12-02"
+    ],
+    [
+     "MSFT",
+     "2026-12-09"
+    ],
+    [
+     "XOM",
+     "2026-11-04"
+    ],
+    [
+     "XOM",
+     "2026-11-18"
+    ],
+    [
+     "XOM",
+     "2026-12-11"
+    ]
+   ],
+   "reference": [
+    [
+     "JPM",
+     "2026-11-18"
+    ],
+    [
+     "JPM",
+     "2026-12-08"
+    ],
+    [
+     "MSFT",
+     "2026-11-11"
+    ],
+    [
+     "MSFT",
+     "2026-11-16"
+    ],
+    [
+     "MSFT",
+     "2026-11-19"
+    ],
+    [
+     "MSFT",
+     "2026-11-25"
+    ],
+    [
+     "MSFT",
+     "2026-12-02"
+    ],
+    [
+     "MSFT",
+     "2026-12-09"
+    ],
+    [
+     "XOM",
+     "2026-11-04"
+    ],
+    [
+     "XOM",
+     "2026-11-18"
+    ],
+    [
+     "XOM",
+     "2026-12-11"
+    ]
+   ],
+   "engine_dropped": [
+    [
+     "MSFT",
+     "2026-11-02"
+    ]
+   ],
+   "reference_dropped": [
+    [
+     "MSFT",
+     "2026-11-02"
+    ]
+   ],
+   "info": {
+    "rule_id": "r_01a269cd-4f38-7dda-b66f-db4cf3729693",
+    "days": 30
+   }
+  },
+  {
+   "id": "R36",
+   "rule": {
+    "name": "ref 36",
+    "symbols": [
+     "XOM",
+     "MSFT"
+    ],
+    "condition": {
+     "any": [
+      {
+       "all": [
+        {
+         "left": {
+          "indicator": {
+           "name": "bbands",
+           "interval": "1day",
+           "time_period": 20,
+           "output": "middle_band"
+          }
+         },
+         "op": "lte",
+         "right": {
+          "indicator": {
+           "name": "sma",
+           "interval": "1day",
+           "time_period": 10
+          }
+         }
+        },
+        {
+         "left": {
+          "indicator": {
+           "name": "rsi",
+           "interval": "1day",
+           "time_period": 7
+          }
+         },
+         "op": "crosses_below",
+         "right": {
+          "value": 32.7736
+         }
+        },
+        {
+         "left": {
+          "value": 160.95
+         },
+         "op": "crosses_above",
+         "right": {
+          "price": {}
+         }
+        }
+       ]
+      },
+      {
+       "all": [
+        {
+         "left": {
+          "indicator": {
+           "name": "stoch",
+           "interval": "1day",
+           "output": "slow_d"
+          }
+         },
+         "op": "crosses_above",
+         "right": {
+          "value": 18.305
+         }
+        },
+        {
+         "left": {
+          "value": 529.518
+         },
+         "op": "gte",
+         "right": {
+          "indicator": {
+           "name": "sma",
+           "interval": "1day",
+           "time_period": 20
+          }
+         }
+        }
+       ]
+      },
+      {
+       "left": {
+        "indicator": {
+         "name": "rsi",
+         "interval": "1day",
+         "time_period": 7
+        }
+       },
+       "op": "crosses_above",
+       "right": {
+        "value": 39.7846
+       }
+      }
+     ]
+    }
+   },
+   "match": true,
+   "status": "ok",
+   "engine": [
+    [
+     "MSFT",
+     "2026-11-03"
+    ],
+    [
+     "MSFT",
+     "2026-11-27"
+    ],
+    [
+     "MSFT",
+     "2026-12-08"
+    ],
+    [
+     "XOM",
+     "2026-11-12"
+    ],
+    [
+     "XOM",
+     "2026-11-17"
+    ],
+    [
+     "XOM",
+     "2026-11-27"
+    ]
+   ],
+   "reference": [
+    [
+     "MSFT",
+     "2026-11-03"
+    ],
+    [
+     "MSFT",
+     "2026-11-27"
+    ],
+    [
+     "MSFT",
+     "2026-12-08"
+    ],
+    [
+     "XOM",
+     "2026-11-12"
+    ],
+    [
+     "XOM",
+     "2026-11-17"
+    ],
+    [
+     "XOM",
+     "2026-11-27"
+    ]
+   ],
+   "engine_dropped": [],
+   "reference_dropped": [],
+   "info": {
+    "rule_id": "r_01a269cd-5ae0-7de9-9f04-4bc80c0ae78e",
+    "days": 30
+   }
+  },
+  {
+   "id": "R37",
+   "rule": {
+    "name": "ref 37",
+    "symbols": [
+     "USD/JPY"
+    ],
+    "condition": {
+     "any": [
+      {
+       "left": {
+        "indicator": {
+         "name": "stoch",
+         "interval": "1day",
+         "output": "slow_d"
+        }
+       },
+       "op": "lt",
+       "right": {
+        "indicator": {
+         "name": "stoch",
+         "interval": "1day",
+         "output": "slow_k"
+        }
+       }
+      },
+      {
+       "all": [
+        {
+         "left": {
+          "indicator": {
+           "name": "sma",
+           "interval": "1day",
+           "time_period": 50
+          }
+         },
+         "op": "gt",
+         "right": {
+          "value": 158.277
+         }
+        },
+        {
+         "left": {
+          "price": {}
+         },
+         "op": "crosses_above",
+         "right": {
+          "value": 159.83752
+         }
+        }
+       ]
+      }
+     ]
+    }
+   },
+   "match": true,
+   "status": "ok",
+   "engine": [
+    [
+     "USD/JPY",
+     "2026-11-19"
+    ],
+    [
+     "USD/JPY",
+     "2026-11-23"
+    ],
+    [
+     "USD/JPY",
+     "2026-11-26"
+    ],
+    [
+     "USD/JPY",
+     "2026-12-05"
+    ],
+    [
+     "USD/JPY",
+     "2026-12-08"
+    ]
+   ],
+   "reference": [
+    [
+     "USD/JPY",
+     "2026-11-19"
+    ],
+    [
+     "USD/JPY",
+     "2026-11-23"
+    ],
+    [
+     "USD/JPY",
+     "2026-11-26"
+    ],
+    [
+     "USD/JPY",
+     "2026-12-05"
+    ],
+    [
+     "USD/JPY",
+     "2026-12-08"
+    ]
+   ],
+   "engine_dropped": [],
+   "reference_dropped": [],
+   "info": {
+    "rule_id": "r_01a269cd-6783-7183-99a0-b3845b33b60d",
+    "days": 30
+   }
+  },
+  {
+   "id": "R38",
+   "rule": {
+    "name": "ref 38",
+    "symbols": [
+     "ETH/USD",
+     "QQQ"
+    ],
+    "condition": {
+     "any": [
+      {
+       "any": [
+        {
+         "left": {
+          "price": {}
+         },
+         "op": "lt",
+         "right": {
+          "value": 1449.66
+         }
+        },
+        {
+         "all": [
+          {
+           "left": {
+            "indicator": {
+             "name": "ema",
+             "interval": "1day",
+             "time_period": 12
+            }
+           },
+           "op": "crosses_above",
+           "right": {
+            "value": 660.245
+           }
+          },
+          {
+           "left": {
+            "indicator": {
+             "name": "bbands",
+             "interval": "1day",
+             "time_period": 20,
+             "output": "lower_band"
+            }
+           },
+           "op": "lte",
+           "right": {
+            "value": 1546.21
+           }
+          },
+          {
+           "left": {
+            "indicator": {
+             "name": "sma",
+             "interval": "1day",
+             "time_period": 10
+            }
+           },
+           "op": "crosses_above",
+           "right": {
+            "value": 1690.28
+           }
+          }
+         ]
+        },
+        {
+         "left": {
+          "indicator": {
+           "name": "sma",
+           "interval": "1day",
+           "time_period": 20
+          }
+         },
+         "op": "crosses_below",
+         "right": {
+          "value": 691.216
+         }
+        }
+       ]
+      },
+      {
+       "left": {
+        "price": {}
+       },
+       "op": "lte",
+       "right": {
+        "indicator": {
+         "name": "bbands",
+         "interval": "1day",
+         "time_period": 20,
+         "output": "lower_band"
+        }
+       }
+      }
+     ]
+    }
+   },
+   "match": true,
+   "status": "ok",
+   "engine": [
+    [
+     "ETH/USD",
+     "2026-12-04"
+    ],
+    [
+     "ETH/USD",
+     "2026-12-10"
+    ]
+   ],
+   "reference": [
+    [
+     "ETH/USD",
+     "2026-12-04"
+    ],
+    [
+     "ETH/USD",
+     "2026-12-10"
+    ]
+   ],
+   "engine_dropped": [
+    [
+     "ETH/USD",
+     "2026-11-12"
+    ],
+    [
+     "QQQ",
+     "2026-10-30"
+    ]
+   ],
+   "reference_dropped": [
+    [
+     "ETH/USD",
+     "2026-11-12"
+    ],
+    [
+     "QQQ",
+     "2026-10-30"
+    ]
+   ],
+   "info": {
+    "rule_id": "r_01a269cd-7370-722c-ad2c-8f20908ca46b",
+    "days": 30
+   }
+  },
+  {
+   "id": "R39",
+   "rule": {
+    "name": "ref 39",
+    "symbols": [
+     "MSFT"
+    ],
+    "condition": {
+     "left": {
+      "indicator": {
+       "name": "ema",
+       "interval": "1day",
+       "time_period": 12
+      }
+     },
+     "op": "crosses_below",
+     "right": {
+      "value": 525.199
+     }
+    }
+   },
+   "match": true,
+   "status": "ok",
+   "engine": [
+    [
+     "MSFT",
+     "2026-11-03"
+    ],
+    [
+     "MSFT",
+     "2026-11-17"
+    ]
+   ],
+   "reference": [
+    [
+     "MSFT",
+     "2026-11-03"
+    ],
+    [
+     "MSFT",
+     "2026-11-17"
+    ]
+   ],
+   "engine_dropped": [],
+   "reference_dropped": [],
+   "info": {
+    "rule_id": "r_01a269cd-7e10-7d17-ad63-98ae4827054e",
+    "days": 30
+   }
+  },
+  {
+   "id": "R40",
+   "rule": {
+    "name": "ref 40",
+    "symbols": [
+     "NVDA"
+    ],
+    "condition": {
+     "left": {
+      "indicator": {
+       "name": "bbands",
+       "interval": "1day",
+       "time_period": 20,
+       "output": "upper_band"
+      }
+     },
+     "op": "gt",
+     "right": {
+      "value": 234.403
+     }
+    }
+   },
+   "match": true,
+   "status": "ok",
+   "engine": [
+    [
+     "NVDA",
+     "2026-11-05"
+    ],
+    [
+     "NVDA",
+     "2026-11-20"
+    ]
+   ],
+   "reference": [
+    [
+     "NVDA",
+     "2026-11-05"
+    ],
+    [
+     "NVDA",
+     "2026-11-20"
+    ]
+   ],
+   "engine_dropped": [
+    [
+     "NVDA",
+     "2026-10-30"
+    ]
+   ],
+   "reference_dropped": [
+    [
+     "NVDA",
+     "2026-10-30"
+    ]
+   ],
+   "info": {
+    "rule_id": "r_01a269cd-88c7-7db5-9b49-a13e7aa7d191",
+    "days": 30
+   }
+  }
+ ]
+}

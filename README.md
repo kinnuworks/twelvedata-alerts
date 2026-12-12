@@ -18,17 +18,19 @@ Checks: `./check.sh` (gofmt, go vet, golangci-lint, `go test -race ./...`), and 
 
 ## Levels
 
-| Level | Status |
+All nine are built. "Live" means checked against https://tripwire-alerts-production.up.railway.app on 12 Dec.
+
+| Level | Status and proof |
 |---|---|
-| 1 Daily data: price and indicator rules via REST, `all`/`any`, `backtest` | built; public validation, CRUD and all 13 daily cases pass |
-| 2 Stream: WebSocket prices, one alert per crossing, public URL, `/eval/ticks` | built; eval-tick path tested; live stream check pending |
-| 3 Restart: rules, alerts and stream survive `kill -9` | built; tested locally with `kill -9` |
-| 4 Indicators on the stream: candles from ticks, incremental `sma` `ema` `rsi` `macd` `bbands` `roc`, warm-up from `/time_series` | built; comparison with the API's values pending |
-| 5 Stream at scale: per-symbol rule index, bounded memory, sub-second latency | built; load test below |
-| 6 Fundamentals in daily rules (`field`, any endpoint); `earnings` on an ETF or fund counts as a missing path, as the spec says, even where the API returns rows | built; all 3 public fundamentals cases pass offline |
-| 7 Thousands of instruments under the credit limit, 429 waits for the next minute | built |
-| 8 Earnings through `field`, and news alerts once per item | built; tested with a fake feed |
-| 9 Trader UI | in progress |
+| 1 Daily data: price and indicator rules via REST, `all`/`any`, `backtest` | Live: the organiser's public evals pass (validation 8/8, CRUD 5/5, daily 13/13). 80 random daily rules (10 indicators, all six operators, nesting up to 3 levels, 13 symbols) match an independent reference: `evals/own/reference.py`, runs in `evals/own/runs/` |
+| 2 Stream: WebSocket prices, one alert per crossing, public URL, `/eval/ticks` | Live: stream evals 9/9; Level 1 + 2 score 25/25, median latency 0.000 s |
+| 3 Restart: rules, alerts and stream survive `kill -9` | Live: after a real redeploy, `run_evals.py --after-restart` passes R01 to R03, 15/15; locally after `kill -9` too |
+| 4 Indicators on the stream: candles from ticks, incremental `sma` `ema` `rsi` `macd` `bbands` `roc`, warm-up from `/time_series` | Live: `evals/accuracy.py` compares every indicator and output on 5min and 1h for BTC/USD and ETH/USD with the API: 40 of 40 values equal to four decimals. `EVAL:` ticks are exact by construction (tests) |
+| 5 Stream at scale: per-symbol rule index, bounded memory, sub-second latency | `go run . loadtest`: 300 users, 3,000 rules, 500 symbols, 10,000 ticks at about 44,500 ticks/s. Benchmarks: a tick through the full path with one rule takes 794 ns; a symbol with 10,000 rules, 1.85 ms |
+| 6 Fundamentals in daily rules (`field`, any endpoint) | Live: public fundamentals 3/3. `earnings` on an ETF or fund counts as a missing path, as the spec says, even where the API returns rows |
+| 7 Thousands of instruments under the credit limit, 429 waits for the next minute | Daily candles and indicators go out in batches of up to 120 symbols per credit; the limiter follows the server's own credit count. Tests with a fake API |
+| 8 Earnings through `field`, news alerts once per item | Earnings: public case F01. News: tests for "fires once per new item" and "news from the last day fires once when a rule starts, older never" |
+| 9 Trader UI | At `/`: pick a trader, build a rule from chips with a backtest before saving, live rule values, alerts pushed as they fire |
 
 ## How rules are found for a tick
 
@@ -50,14 +52,14 @@ Daily rules (any `1day` indicator or `field`) run on closed daily candles instea
 
 ## How credits are spent
 
-All REST calls go through one client and one limiter at 610 credits per wall-clock minute, which is how Twelve Data counts them. Background work leaves 60 credits a minute free for backtests a trader is waiting on. On `429` the limiter marks the minute spent and every caller waits for the next minute. Nothing retries at once.
+All REST calls go through one client and one limiter at 610 credits per wall-clock minute, which is how Twelve Data counts them. Every response carries `api-credits-used`; the limiter takes the server's count when it is higher than its own, so other clients on the same key can't push it over. Background work leaves 60 credits a minute free for backtests a trader is waiting on. On `429` the limiter marks the minute spent and every caller waits for the next minute. Nothing retries at once.
 
 | Data | Calls | When |
 |---|---|---|
 | Stream prices | 0 REST credits (WebSocket) | always |
-| Indicator warm-up | 1 `/time_series` (5,000 candles) per (symbol, interval) | when a stream rule first needs it |
-| Daily candles | 1 `/time_series` per symbol, shared by every rule and user | per new closed candle, cached 10 min |
-| Daily indicators | 1 call to the API's own indicator endpoint per (symbol, indicator, parameters) | same |
+| Indicator warm-up | 1 `/time_series` (5,000 candles) per (symbol, interval) | when a stream rule first needs it; asked again after 10 s if the API hasn't yet published the newest closed candle (it lags about 30 s) |
+| Daily candles | 1 `/time_series` per 120 symbols (batch request), shared by every rule and user | per new closed candle, cached 10 min |
+| Daily indicators | 1 call to the API's own indicator endpoint per 120 symbols with the same (indicator, parameters) | same |
 | Fundamentals | 1 call per (endpoint, symbol) | cached up to 6 h, so never older than a day |
 | News | 1 `/press_releases` per symbol | every 2 min, slower when there are many symbols |
 
@@ -72,7 +74,10 @@ The daily runner works out when each symbol's next candle can close (midnight UT
 | `DELETE /users/{user_id}/rules/{rule_id}` | delete a rule (its alerts stay) |
 | `GET /users/{user_id}/alerts?since=` | alerts detected at or after `since`, oldest first |
 | `GET /users/{user_id}/rules/{rule_id}/backtest?days=30` | what would have fired over the last N trading days |
-| `POST /eval/ticks` | feed ticks for `EVAL:` symbols through the stream path |
+| `GET /users/{user_id}/rules/{rule_id}/status` | the rule's live values: per symbol, each comparison's left and right value and whether it holds |
+| `GET /users/{user_id}/alerts/stream` | server-sent events: each alert the moment it is stored (`since` or `Last-Event-ID` to resume) |
+| `POST /eval/ticks` | feed ticks for `EVAL:` symbols through the stream path (open, as the organisers decided; set `EVAL_TOKEN` to require a Bearer token) |
+| `GET /stats` | engine counters: p50/p99 tick latency, restarts, duplicates blocked, credits this minute, stream state |
 | `GET /openapi.json` | the full schema, generated from the same registries the engine validates with |
 
 ```json
@@ -102,8 +107,11 @@ app/market/          stream engine (service), warm-up and WebSocket adapter (wor
   indicator/         one file per incremental indicator
 app/daily/           backtests (service), live daily rules (worker), daily data with caches
 app/news/            news rules (worker, repository)
-app/alert/           alerts (controller, service, repository)
+app/alert/           alerts (controller, service, repository), the alert event stream
 app/eval/            POST /eval/ticks
+app/inspect/         a rule's live status
+app/system/          /health, /stats
+app/docs/            /openapi.json
 platform/            twelvedata (REST, limiter, WebSocket), db (SQLite), httpx (middleware)
 web/static/          the trader UI, embedded in the binary
 ```
@@ -111,3 +119,11 @@ web/static/          the trader UI, embedded in the binary
 To add an operand, write one `operand_x.go` that registers a parser and resolves from an environment interface. To add an operator, register it in one file. To add a stream indicator, write one file in `indicator/`. Validation messages and `/openapi.json` pick each one up from the registries.
 
 `gin.New()` with an explicit chain (recovery, request id, slog logging, CORS). `log/slog` everywhere. Standard library tests only (`testing`, `httptest`). The backtest tests replay the organiser's own public daily cases offline against their candle snapshot. The engine tests check that a restarted engine fires exactly what an uninterrupted one does.
+
+## Checks
+
+- `go test -race ./...`: every route has HTTP tests on a real SQLite file; the organiser's public daily and fundamentals cases run offline against their candle snapshot; engine tests cover restarts, deletes during firing, warm-up gaps and concurrent ticks.
+- `go test -fuzz FuzzCompile ./app/rule`: 2,306,739 random rule bodies in 61 s, no panic, every rejection a 400 with a JSON path.
+- `go test -bench . ./app/market`: tick cost by number of rules and symbols.
+- CI (`.github/workflows/ci.yml`) runs gofmt, go vet, golangci-lint with default settings, and the race tests on every push.
+- Against a running engine: `python3 evals/run_evals.py --url <engine> --cases evals/public_cases.json` (the organiser's), `TWELVEDATA_API_KEY=... python3 evals/accuracy.py --url <engine>` (stream indicators against the API), `python3 evals/own/reference.py --url <engine> --n 40 --seed 11` (daily backtests against an independent reference).

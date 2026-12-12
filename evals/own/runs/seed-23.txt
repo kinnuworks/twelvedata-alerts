@@ -1,0 +1,242 @@
+reference check: engine https://tripwire-alerts-production.up.railway.app, user ref-1797071209, n 40, seed 23, days 30
+first-day handling: firings on window days 1 and 2 of each symbol are dropped from both sides
+generated 40 rules; Twelve Data calls so far: 157
+  window AAPL     2026-10-30..2026-12-11 (30 candles, compared from 2026-11-03)
+  window AMZN     2026-10-30..2026-12-11 (30 candles, compared from 2026-11-03)
+  window BTC/USD  2026-11-12..2026-12-11 (30 candles, compared from 2026-11-14)
+  window ETH/USD  2026-11-12..2026-12-11 (30 candles, compared from 2026-11-14)
+  window EUR/USD  2026-11-12..2026-12-11 (30 candles, compared from 2026-11-14)
+  window GBP/USD  2026-11-12..2026-12-11 (30 candles, compared from 2026-11-14)
+  window JPM      2026-10-30..2026-12-11 (30 candles, compared from 2026-11-03)
+  window MSFT     2026-10-30..2026-12-11 (30 candles, compared from 2026-11-03)
+  window NVDA     2026-10-30..2026-12-11 (30 candles, compared from 2026-11-03)
+  window QQQ      2026-10-30..2026-12-11 (30 candles, compared from 2026-11-03)
+  window SPY      2026-10-30..2026-12-11 (30 candles, compared from 2026-11-03)
+  window USD/JPY  2026-11-12..2026-12-11 (30 candles, compared from 2026-11-14)
+  window XOM      2026-10-30..2026-12-11 (30 candles, compared from 2026-11-03)
+
+R01  MATCH   engine 5  reference 5
+    rule:      [EUR/USD, BTC/USD] stoch().slow_d > 27.9114
+    engine:    BTC/USD 11-23,11-26,12-08; EUR/USD 11-26,12-08
+    reference: BTC/USD 11-23,11-26,12-08; EUR/USD 11-26,12-08
+
+R02  MATCH   engine 2  reference 2
+    rule:      [JPM] any(all(stoch().slow_d <= 38.7788, any(price > 342.146, bbands(20).upper_band <= sma(10), price <= 315.667)), all(price x> bbands(20).upper_band, all(bbands(20).middle_band < sma(50), bbands(20).middle_band x> sma(20), stoch().slow_k x< stoch().slow_d)))
+    engine:    JPM 11-20,12-07
+    reference: JPM 11-20,12-07
+
+R03  MATCH   engine 11  reference 11
+    rule:      [JPM, AAPL, QQQ] all(any(roc(5) > 1.17331, price < 315.708, price x> sma(50)), bbands(20).middle_band >= sma(20))
+    engine:    AAPL 11-04,11-09,11-27; JPM 11-04,11-09,11-12,11-20,11-30,12-07; QQQ 11-12,11-30
+    reference: AAPL 11-04,11-09,11-27; JPM 11-04,11-09,11-12,11-20,11-30,12-07; QQQ 11-12,11-30
+    dropped (days 1-2): engine JPM 10-30 | reference JPM 10-30
+
+R04  MATCH   engine 7  reference 7
+    rule:      [AAPL] any(all(52.8141 <= rsi(14), sma(50) x> 338.933, bbands(20).middle_band x> 347.82), any(68.3705 x< stoch().slow_d, price x< bbands(20).upper_band, price x> 352.207), ema(12) x< sma(20))
+    engine:    AAPL 11-03,11-10,11-18,11-24,11-27,12-04,12-08
+    reference: AAPL 11-03,11-10,11-18,11-24,11-27,12-04,12-08
+
+R05  MATCH   engine 6  reference 6
+    rule:      [NVDA, USD/JPY] any(willr(14) >= -19.7067, any(price < sma(10), all(price x> 152.489, sma(50) >= 199.223, sma(50) > bbands(20).upper_band)))
+    engine:    NVDA 11-24,12-04; USD/JPY 11-19,12-01,12-07,12-10
+    reference: NVDA 11-24,12-04; USD/JPY 11-19,12-01,12-07,12-10
+    dropped (days 1-2): engine NVDA 10-30; USD/JPY 11-12 | reference NVDA 10-30; USD/JPY 11-12
+
+R06  MATCH   engine 0  reference 0
+    rule:      [BTC/USD] all(all(macd().macd x< macd().macd_signal, 60712.8 x< price), roc(5) < -2.3909, price >= sma(20))
+    engine:    -
+    reference: -
+
+R07  MATCH   engine 5  reference 5
+    rule:      [NVDA, SPY, JPM] bbands(20).lower_band x> price
+    engine:    JPM 11-18; NVDA 11-05,11-20; SPY 11-05,11-19
+    reference: JPM 11-18; NVDA 11-05,11-20; SPY 11-05,11-19
+    dropped (days 1-2): engine SPY 10-30 | reference SPY 10-30
+
+R08  MATCH   engine 2  reference 2
+    rule:      [JPM] any(price < sma(20), all(stoch().slow_k <= stoch().slow_d, price x< 336.647, macd(8,5,21).macd_hist x< -0.394343))
+    engine:    JPM 11-06,11-16
+    reference: JPM 11-06,11-16
+
+R09  MATCH   engine 1  reference 1
+    rule:      [ETH/USD, GBP/USD, MSFT] 1.31568 >= ema(20)
+    engine:    GBP/USD 11-30
+    reference: GBP/USD 11-30
+
+R10  MATCH   engine 3  reference 3
+    rule:      [SPY, AMZN, GBP/USD] all(all(all(roc(5) x> -0.575525, 739.17999 >= price), any(sma(20) <= 733.753, stoch().slow_d x> 63.2927, adx(14) x> 17.4337)), ema(20) < price)
+    engine:    AMZN 11-04,11-18,11-30
+    reference: AMZN 11-04,11-18,11-30
+
+R11  MATCH   engine 5  reference 5
+    rule:      [AMZN, SPY] cci(20) > -121.701
+    engine:    AMZN 11-27; SPY 11-04,11-09,11-23,11-27
+    reference: AMZN 11-27; SPY 11-04,11-09,11-23,11-27
+    dropped (days 1-2): engine AMZN 11-02 | reference AMZN 11-02
+
+R12  MATCH   engine 3  reference 3
+    rule:      [BTC/USD] price x< 59827.1
+    engine:    BTC/USD 11-20,11-28,11-30
+    reference: BTC/USD 11-20,11-28,11-30
+
+R13  MATCH   engine 0  reference 0
+    rule:      [XOM, AMZN] 155.711 <= bbands(20).lower_band
+    engine:    -
+    reference: -
+    dropped (days 1-2): engine AMZN 10-30; XOM 10-30 | reference AMZN 10-30; XOM 10-30
+
+R14  MATCH   engine 2  reference 2
+    rule:      [GBP/USD, SPY] 733.0 < price
+    engine:    SPY 11-06,12-01
+    reference: SPY 11-06,12-01
+    dropped (days 1-2): engine SPY 10-30 | reference SPY 10-30
+
+R15  MATCH   engine 1  reference 1
+    rule:      [AAPL] bbands(20).lower_band < 335.52
+    engine:    AAPL 11-11
+    reference: AAPL 11-11
+    dropped (days 1-2): engine AAPL 10-30 | reference AAPL 10-30
+
+R16  MATCH   engine 3  reference 3
+    rule:      [AMZN] any(-1.49552 > macd(8,5,21).macd_hist, all(price > 252.677, all(bbands(20).lower_band > 240.306, price x< 254.777, macd().macd >= -0.567294), bbands(20).upper_band >= price), bbands(20).upper_band >= 274.525)
+    engine:    AMZN 11-13,11-18,12-04
+    reference: AMZN 11-13,11-18,12-04
+    dropped (days 1-2): engine AMZN 10-30 | reference AMZN 10-30
+
+R17  MATCH   engine 4  reference 4
+    rule:      [SPY, GBP/USD] any(all(any(adx(14) >= 41.5128, price >= bbands(20).upper_band), all(ema(20) x> price, price < 1.3102)), ema(12) > price)
+    engine:    GBP/USD 12-10; SPY 11-05,11-13,12-04
+    reference: GBP/USD 12-10; SPY 11-05,11-13,12-04
+    dropped (days 1-2): engine GBP/USD 11-12; SPY 10-30 | reference GBP/USD 11-12; SPY 10-30
+
+R18  MATCH   engine 3  reference 3
+    rule:      [XOM] any(all(162.077 x< price, bbands(20).lower_band x< price), 44.9467 < rsi(14), any(price >= 166.619, sma(50) x< bbands(20).upper_band))
+    engine:    XOM 11-11,12-02,12-08
+    reference: XOM 11-11,12-02,12-08
+    dropped (days 1-2): engine XOM 10-30 | reference XOM 10-30
+
+R19  MATCH   engine 4  reference 4
+    rule:      [EUR/USD] stoch().slow_k > 7.08207
+    engine:    EUR/USD 11-17,11-24,12-03,12-11
+    reference: EUR/USD 11-17,11-24,12-03,12-11
+
+R20  MATCH   engine 0  reference 0
+    rule:      [NVDA, EUR/USD, USD/JPY] all(all(price x< 159.574, sma(20) x> price), any(sma(50) x> price, macd().macd x> -0.00611081), 152.657 x< price)
+    engine:    -
+    reference: -
+
+R21  MATCH   engine 3  reference 3
+    rule:      [NVDA, AMZN] 154.23 > price
+    engine:    NVDA 11-18,11-25,12-02
+    reference: NVDA 11-18,11-25,12-02
+
+R22  MATCH   engine 10  reference 10
+    rule:      [NVDA, ETH/USD] any(all(price x< 1654.1, rsi(7) <= 33.2437), price < 148.566, stoch().slow_k <= stoch().slow_d)
+    engine:    ETH/USD 11-17,11-24,11-28,12-02,12-10; NVDA 11-04,11-10,11-16,11-25,12-03
+    reference: ETH/USD 11-17,11-24,11-28,12-02,12-10; NVDA 11-04,11-10,11-16,11-25,12-03
+    dropped (days 1-2): engine ETH/USD 11-12; NVDA 10-30 | reference ETH/USD 11-12; NVDA 10-30
+
+R23  MATCH   engine 4  reference 4
+    rule:      [AAPL] all(roc(5) > -1.34092, any(price > bbands(20).lower_band, rsi(14) x> 52.2767, price x> 351.031))
+    engine:    AAPL 11-04,11-06,11-23,12-07
+    reference: AAPL 11-04,11-06,11-23,12-07
+    dropped (days 1-2): engine AAPL 10-30 | reference AAPL 10-30
+
+R24  MATCH   engine 2  reference 2
+    rule:      [EUR/USD] all(any(stoch().slow_d x< stoch().slow_k, all(rsi(7) <= 31.0354, bbands(20).lower_band < price), any(macd(8,5,21).macd_hist x< 1.12813e-05, macd().macd <= macd().macd_signal)), willr(14) x> -94.0042, any(all(sma(50) >= bbands(20).upper_band, bbands(20).lower_band x< price, bbands(20).lower_band > price), price >= 1.0974, any(-0.000293568 x> macd(8,5,21).macd_hist, price x< bbands(20).lower_band, bbands(20).middle_band x> 1.09811)))
+    engine:    EUR/USD 11-17,11-19
+    reference: EUR/USD 11-17,11-19
+
+R25  MATCH   engine 2  reference 2
+    rule:      [BTC/USD] bbands(20).lower_band < 54896.0
+    engine:    BTC/USD 11-25,12-04
+    reference: BTC/USD 11-25,12-04
+
+R26  MATCH   engine 5  reference 5
+    rule:      [USD/JPY, AAPL, QQQ] any(all(any(bbands(20).upper_band x< 359.594, 353.834 <= price), all(price x> bbands(20).upper_band, price > 653.69), all(49.9393 <= cci(20), -1.68743 < roc(5), 160.32747 > price)), sma(10) >= 697.205, rsi(14) x> 51.6459)
+    engine:    AAPL 11-04,11-09,11-23,12-08; USD/JPY 11-23
+    reference: AAPL 11-04,11-09,11-23,12-08; USD/JPY 11-23
+    dropped (days 1-2): engine QQQ 10-30 | reference QQQ 10-30
+
+R27  MATCH   engine 1  reference 1
+    rule:      [XOM] all(price x< 164.125, any(willr(14) x> -75.7948, any(bbands(20).upper_band x> price, 160.583 >= price)))
+    engine:    XOM 11-18
+    reference: XOM 11-18
+
+R28  MATCH   engine 1  reference 1
+    rule:      [QQQ, JPM] ema(20) >= sma(20)
+    engine:    QQQ 11-27
+    reference: QQQ 11-27
+    dropped (days 1-2): engine JPM 10-30 | reference JPM 10-30
+
+R29  MATCH   engine 2  reference 2
+    rule:      [EUR/USD, MSFT] any(any(price > sma(10), 1.37648 x> macd().macd_signal, bbands(20).upper_band < bbands(20).lower_band), macd().macd_signal > macd().macd)
+    engine:    EUR/USD 12-01,12-11
+    reference: EUR/USD 12-01,12-11
+    dropped (days 1-2): engine EUR/USD 11-12; MSFT 10-30 | reference EUR/USD 11-12; MSFT 10-30
+
+R30  MATCH   engine 5  reference 5
+    rule:      [ETH/USD, SPY] stoch().slow_k <= 39.4956
+    engine:    ETH/USD 12-02; SPY 11-05,11-16,11-25,12-10
+    reference: ETH/USD 12-02; SPY 11-05,11-16,11-25,12-10
+    dropped (days 1-2): engine ETH/USD 11-12; SPY 10-30 | reference ETH/USD 11-12; SPY 10-30
+
+R31  MATCH   engine 11  reference 11
+    rule:      [USD/JPY, JPM] any(stoch().slow_d >= stoch().slow_k, all(stoch().slow_d >= stoch().slow_k, stoch().slow_k < 39.0045), price < bbands(20).lower_band)
+    engine:    JPM 11-03,11-05,11-12,11-16,12-03,12-10; USD/JPY 11-20,11-25,12-02,12-06,12-11
+    reference: JPM 11-03,11-05,11-12,11-16,12-03,12-10; USD/JPY 11-20,11-25,12-02,12-06,12-11
+    dropped (days 1-2): engine JPM 10-30; USD/JPY 11-12 | reference JPM 10-30; USD/JPY 11-12
+
+R32  MATCH   engine 1  reference 1
+    rule:      [AAPL, SPY] any(all(sma(10) x> 747.854, macd(8,5,21).macd_hist x< -0.0034691), any(sma(20) <= bbands(20).lower_band, sma(20) > 349.622))
+    engine:    AAPL 12-01
+    reference: AAPL 12-01
+    dropped (days 1-2): engine SPY 10-30 | reference SPY 10-30
+
+R33  MATCH   engine 4  reference 4
+    rule:      [MSFT] macd(8,5,21).macd_hist x< -1.60827
+    engine:    MSFT 11-16,12-01,12-03,12-10
+    reference: MSFT 11-16,12-01,12-03,12-10
+    dropped (days 1-2): engine MSFT 11-02 | reference MSFT 11-02
+
+R34  MATCH   engine 1  reference 1
+    rule:      [GBP/USD, MSFT] 524.719 >= price
+    engine:    MSFT 11-11
+    reference: MSFT 11-11
+    dropped (days 1-2): engine GBP/USD 11-12; MSFT 10-30 | reference GBP/USD 11-12; MSFT 10-30
+
+R35  MATCH   engine 11  reference 11
+    rule:      [XOM, MSFT, JPM] roc(5) < -3.60239
+    engine:    JPM 11-18,12-08; MSFT 11-11,11-16,11-19,11-25,12-02,12-09; XOM 11-04,11-18,12-11
+    reference: JPM 11-18,12-08; MSFT 11-11,11-16,11-19,11-25,12-02,12-09; XOM 11-04,11-18,12-11
+    dropped (days 1-2): engine MSFT 11-02 | reference MSFT 11-02
+
+R36  MATCH   engine 6  reference 6
+    rule:      [XOM, MSFT] any(all(bbands(20).middle_band <= sma(10), rsi(7) x< 32.7736, 160.95 x> price), all(stoch().slow_d x> 18.305, 529.518 >= sma(20)), rsi(7) x> 39.7846)
+    engine:    MSFT 11-03,11-27,12-08; XOM 11-12,11-17,11-27
+    reference: MSFT 11-03,11-27,12-08; XOM 11-12,11-17,11-27
+
+R37  MATCH   engine 5  reference 5
+    rule:      [USD/JPY] any(stoch().slow_d < stoch().slow_k, all(sma(50) > 158.277, price x> 159.83752))
+    engine:    USD/JPY 11-19,11-23,11-26,12-05,12-08
+    reference: USD/JPY 11-19,11-23,11-26,12-05,12-08
+
+R38  MATCH   engine 2  reference 2
+    rule:      [ETH/USD, QQQ] any(any(price < 1449.66, all(ema(12) x> 660.245, bbands(20).lower_band <= 1546.21, sma(10) x> 1690.28), sma(20) x< 691.216), price <= bbands(20).lower_band)
+    engine:    ETH/USD 12-04,12-10
+    reference: ETH/USD 12-04,12-10
+    dropped (days 1-2): engine ETH/USD 11-12; QQQ 10-30 | reference ETH/USD 11-12; QQQ 10-30
+
+R39  MATCH   engine 2  reference 2
+    rule:      [MSFT] ema(12) x< 525.199
+    engine:    MSFT 11-03,11-17
+    reference: MSFT 11-03,11-17
+
+R40  MATCH   engine 2  reference 2
+    rule:      [NVDA] bbands(20).upper_band > 234.403
+    engine:    NVDA 11-05,11-20
+    reference: NVDA 11-05,11-20
+    dropped (days 1-2): engine NVDA 10-30 | reference NVDA 10-30
+
+Twelve Data calls: 157
+reference: 40/40 rules match
