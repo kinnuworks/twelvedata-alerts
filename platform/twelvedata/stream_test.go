@@ -70,7 +70,8 @@ func TestStreamSubscribesParsesAndReconnects(t *testing.T) {
 
 	select {
 	case tk := <-got:
-		if tk.Symbol != "EUR/USD" || tk.Price != 1.0852 || !tk.Time.Equal(time.Unix(1765551600, 0)) {
+		if tk.Symbol != "EUR/USD" || tk.Price != 1.0852 || !tk.Time.Equal(time.Unix(1765551600, 0)) ||
+			tk.Arrived.IsZero() || time.Since(tk.Arrived) > 10*time.Second {
 			t.Fatalf("tick %+v", tk)
 		}
 	case <-ctx.Done():
