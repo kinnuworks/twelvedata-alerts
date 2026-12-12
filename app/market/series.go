@@ -37,6 +37,7 @@ type series struct {
 	close    float64   // the open candle's last price
 	inds     map[string]*calc
 	fetching bool
+	fails    int       // warm-ups failed in a row, for the retry backoff
 	keep     int       // EVAL: symbols keep their last closes so a new indicator starts from them
 	hist     []float64 // those closes, oldest first
 }

@@ -34,6 +34,11 @@ func (s *Service) Create(ctx context.Context, userID string, spec Spec) (*Rule, 
 	if err != nil {
 		return nil, err
 	}
+	if n, err := s.repo.Count(ctx, userID); err != nil {
+		return nil, err
+	} else if n >= MaxUserRules {
+		return nil, errAt("user_id", "already has %d rules, the most one trader can keep; delete some first", n)
+	}
 	id, err := uuid.NewV7()
 	if err != nil {
 		return nil, err

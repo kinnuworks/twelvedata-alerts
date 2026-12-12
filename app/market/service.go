@@ -13,6 +13,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"tripwire/platform/twelvedata"
 
 	"github.com/google/uuid"
 
@@ -346,8 +347,13 @@ func (s *Service) applyWarmUp(name, interval string, closes []Close, err error) 
 	}
 	se.fetching = false
 	if err != nil {
-		s.log.Warn("warm-up failed; retrying in a minute", "symbol", name, "interval", interval, "err", err)
-		time.AfterFunc(time.Minute, func() {
+		se.fails++
+		wait := min(WarmUpRetryAfterError<<min(se.fails-1, 5), 30*time.Minute)
+		if twelvedata.Rejected(err) {
+			wait = WarmUpRetryRejected
+		}
+		s.log.Warn("warm-up failed", "symbol", name, "interval", interval, "err", err, "retry_in", wait)
+		time.AfterFunc(wait, func() {
 			s.jobs <- func() {
 				if sy := s.symbols[key(name)]; sy != nil {
 					if se := sy.series[interval]; se != nil {
@@ -358,6 +364,7 @@ func (s *Service) applyWarmUp(name, interval string, closes []Close, err error) 
 		})
 		return
 	}
+	se.fails = 0
 	// History ends before the candle that is open now: the stream builds that one, and the
 	// candles closed since the request are in each calc's pending list.
 	cutoff := bucketOf(s.now().UTC(), se.dur)
@@ -507,6 +514,14 @@ func (s *Service) apply(t Tick, replay bool) ([]alert.Alert, []StateRow) {
 var (
 	WarmUpRetry    = 10 * time.Second
 	WarmUpPatience = 2 * time.Minute
+)
+
+// WarmUpRetryAfterError is the first wait after a failed warm-up; it doubles with each failure
+// up to 30 minutes. WarmUpRetryRejected is the wait after the API rejects the symbol itself
+// (400, 403, 404), so made-up symbols cost a credit an hour, not one a minute.
+var (
+	WarmUpRetryAfterError = time.Minute
+	WarmUpRetryRejected   = time.Hour
 )
 
 // latencyWindow is how many recent live ticks the percentiles cover.

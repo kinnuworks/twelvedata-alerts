@@ -29,3 +29,17 @@ func TestRejectsSilentDefaults(t *testing.T) {
 		})
 	}
 }
+
+// Free text is bounded, so one rule can't carry megabytes into the database and memory.
+func TestRejectsOverlongText(t *testing.T) {
+	long := strings.Repeat("a", MaxTextLen+1)
+	for _, c := range []struct{ cond, path string }{
+		{`{"left":{"news":{"contains":"` + long + `"}},"op":"gt","right":{"value":0}}`, "condition.left.news.contains"},
+		{`{"left":{"field":"earnings.` + long + `"},"op":"gt","right":{"value":0}}`, "condition.left.field"},
+	} {
+		_, err := Compile(Spec{Symbols: []string{"AAPL"}, Condition: json.RawMessage(c.cond)})
+		if err == nil || !strings.HasPrefix(err.Error(), c.path+": ") {
+			t.Fatalf("got %v, want an error at %s", err, c.path)
+		}
+	}
+}

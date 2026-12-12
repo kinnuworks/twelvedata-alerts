@@ -142,6 +142,11 @@ func (w *Runner) Run(ctx context.Context) {
 		for _, sym := range w.due() {
 			if err := w.poll(ctx, sym); err != nil && ctx.Err() == nil {
 				w.log.Warn("news poll", "symbol", sym, "err", err)
+				if twelvedata.Rejected(err) { // an unknown symbol: ask again in an hour, not every pass
+					w.mu.Lock()
+					w.next[sym] = w.now().Add(time.Hour)
+					w.mu.Unlock()
+				}
 			}
 		}
 		select {

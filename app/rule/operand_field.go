@@ -76,6 +76,9 @@ func init() {
 		if err := json.Unmarshal(raw, &s); err != nil {
 			return nil, errAt(path, `must be a string "<endpoint>.<path>", for example "statistics.valuations_metrics.trailing_pe"`)
 		}
+		if len(s) > MaxTextLen {
+			return nil, errAt(path, "must be at most %d characters", MaxTextLen)
+		}
 		parts := strings.Split(strings.TrimSpace(s), ".")
 		if len(parts) < 2 || !endpointRe.MatchString(parts[0]) {
 			return nil, errAt(path, `must be "<endpoint>.<path in its response>", for example "earnings.earnings.0.surprise_prc"`)

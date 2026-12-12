@@ -103,7 +103,7 @@ func serve(parent context.Context, cfg config.Config) error {
 	system.NewController(system.Counters{Engine: engine, Stream: stream, Limiter: limiter, Daily: runner, News: newsRunner, Alerts: alertRepo, Started: started, Boots: boots}).Register(router)
 	web.Register(router)
 
-	srv := &http.Server{Addr: cfg.Addr, Handler: router, ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Addr: cfg.Addr, Handler: router, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: time.Minute, IdleTimeout: 2 * time.Minute}
 	errc := make(chan error, 2)
 	// Listen first: health answers while the engine restores its state.
 	go func() {

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"tripwire/platform/twelvedata"
 
 	"github.com/google/uuid"
 
@@ -179,7 +180,11 @@ func (w *Runner) check(ctx context.Context, j job) {
 	sd, err := w.data.load(ctx, j.r, j.sym)
 	if err != nil {
 		w.log.Warn("daily rule data", "rule", j.r.ID, "symbol", j.sym, "err", err)
-		w.setNext(k, w.now().Add(10*time.Minute))
+		wait := 10 * time.Minute
+		if twelvedata.Rejected(err) { // an unknown symbol stays unknown
+			wait = 6 * time.Hour
+		}
+		w.setNext(k, w.now().Add(wait))
 		return
 	}
 	if len(sd.bars) == 0 {

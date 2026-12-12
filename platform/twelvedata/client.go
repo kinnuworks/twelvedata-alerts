@@ -42,6 +42,13 @@ type APIError struct {
 
 func (e *APIError) Error() string { return fmt.Sprintf("twelve data %d: %s", e.Code, e.Message) }
 
+// Rejected reports whether the API refused the request itself (an unknown symbol, a plan that
+// doesn't cover it, bad parameters): asking again soon would only spend another credit.
+func Rejected(err error) bool {
+	var e *APIError
+	return errors.As(err, &e) && (e.Code == 400 || e.Code == 403 || e.Code == 404)
+}
+
 // ErrNoKey means no API key is configured.
 var ErrNoKey = errors.New("TWELVEDATA_API_KEY is not set")
 
@@ -98,7 +105,7 @@ func (c *Client) Get(ctx context.Context, path string, params map[string]string)
 func (c *Client) do(ctx context.Context, u string) ([]byte, int, int, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
-		return nil, 0, 0, err
+		return nil, 0, 0, redact(err)
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
@@ -141,7 +148,11 @@ func parseError(body []byte, status int) *APIError {
 		return &APIError{Code: status, Message: "too many requests"}
 	}
 	if status >= 400 {
-		return &APIError{Code: status, Message: strings.TrimSpace(string(body))}
+		msg := strings.TrimSpace(string(body))
+		if len(msg) > 200 { // a proxy's HTML page, not the API's JSON
+			msg = msg[:200] + "…"
+		}
+		return &APIError{Code: status, Message: msg}
 	}
 	return nil
 }

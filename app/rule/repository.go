@@ -87,3 +87,10 @@ func (r *Repository) query(ctx context.Context, where string, args ...any) ([]*R
 	}
 	return out, rows.Err()
 }
+
+// Count returns how many rules a user has.
+func (r *Repository) Count(ctx context.Context, userID string) (int, error) {
+	var n int
+	err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM rules WHERE user_id = ?`, userID).Scan(&n)
+	return n, err
+}

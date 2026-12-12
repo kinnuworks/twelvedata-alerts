@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"sync/atomic"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -25,12 +26,24 @@ func (ctl *Controller) Register(r gin.IRouter) {
 	r.GET("/users/:user_id/alerts/stream", ctl.stream)
 }
 
-// StreamEvery is how often the alert stream looks for new alerts.
-const StreamEvery = 100 * time.Millisecond
+// StreamEvery is how often the alert stream looks for new alerts; MaxStreams caps open streams,
+// since each one reads the database on that beat.
+const (
+	StreamEvery = 250 * time.Millisecond
+	MaxStreams  = 256
+)
+
+var open atomic.Int64
 
 // stream sends each new alert as a server-sent event the moment it is stored: the same rows as
 // GET /alerts, so a client that reconnects with since (or Last-Event-ID) misses nothing.
 func (ctl *Controller) stream(c *gin.Context) {
+	if open.Add(1) > MaxStreams {
+		open.Add(-1)
+		httpx.Error(c, http.StatusServiceUnavailable, "too many open alert streams; poll GET /users/{user_id}/alerts instead")
+		return
+	}
+	defer open.Add(-1)
 	ctx := c.Request.Context()
 	user := c.Param("user_id")
 	cursor := time.Now().UTC()

@@ -13,6 +13,8 @@ const (
 	MaxSymbols     = 500
 	MaxNameLen     = 200
 	MaxComparisons = 200
+	MaxTextLen     = 200  // a news filter or a field path
+	MaxUserRules   = 5000 // rules one trader may keep
 )
 
 // Compile validates a spec into a rule (without IDs or times).

@@ -4,6 +4,7 @@ import (
 	"context"
 	"sync"
 	"time"
+	"tripwire/platform/twelvedata"
 )
 
 // cache keeps fetched data for a while and lets concurrent callers share one fetch, so a hundred
@@ -33,7 +34,7 @@ func (c *cache[T]) get(ctx context.Context, key string, fetch func(context.Conte
 	if ok {
 		select {
 		case <-e.done:
-			if e.err != nil || c.now().Sub(e.at) > c.ttl {
+			if !e.keep(c.now(), c.ttl) {
 				ok = false
 			}
 		default:
@@ -71,7 +72,7 @@ func (c *cache[T]) fresh(key string) bool {
 	}
 	select {
 	case <-e.done:
-		return e.err == nil && c.now().Sub(e.at) <= c.ttl
+		return e.keep(c.now(), c.ttl)
 	default:
 		return true
 	}
@@ -110,4 +111,10 @@ func (c *cache[T]) evict() {
 			}
 		}
 	}
+}
+
+// keep reports whether a finished entry can be served: a value, or a rejection by the API (an
+// unknown symbol stays unknown), while it is in date. Other errors are fetched again.
+func (e *entry[T]) keep(now time.Time, ttl time.Duration) bool {
+	return (e.err == nil || twelvedata.Rejected(e.err)) && now.Sub(e.at) <= ttl
 }

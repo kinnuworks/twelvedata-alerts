@@ -47,6 +47,9 @@ func init() {
 			if err := json.Unmarshal(c, &n.Contains); err != nil || strings.TrimSpace(n.Contains) == "" {
 				return nil, errAt(path+".contains", "must be a non-empty string")
 			}
+			if len(n.Contains) > MaxTextLen {
+				return nil, errAt(path+".contains", "must be at most %d characters", MaxTextLen)
+			}
 		}
 		return n, nil
 	})
