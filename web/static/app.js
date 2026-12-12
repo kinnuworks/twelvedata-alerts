@@ -20,6 +20,7 @@ const SUGGESTED = ['EUR/USD', 'GBP/USD', 'BTC/USD', 'ETH/USD', 'AAPL', 'MSFT', '
 const INTRADAY_IND = ['sma', 'ema', 'rsi', 'macd', 'bbands', 'roc'];
 const DAILY_EXTRA_IND = ['adx', 'atr', 'stoch', 'cci', 'obv', 'wma', 'vwap', 'mfi', 'willr', 'percent_b'];
 const INTERVALS = ['1min', '5min', '15min', '30min', '45min', '1h', '2h', '4h', '1day'];
+const PRICE_SCALE_IND = ['sma', 'ema', 'wma'];
 const DEFAULT_PERIOD = { rsi: 14, sma: 20, ema: 20, roc: 10, bbands: 20, adx: 14, atr: 14, cci: 20, wma: 20, mfi: 14, willr: 14 };
 const OUTPUTS = { macd: 'dl-out-macd', bbands: 'dl-out-bbands' };
 const FIELDS = [
@@ -425,7 +426,7 @@ async function pollStats() {
 function loadAll() {
   if (forced === 'loading') { renderRules(); renderFeed(); renderStatus(); return; }
   if (forced === 'error') {
-    S.rulesError = 'The alert engine did not respond to GET /users/{id}/rules.';
+    S.rulesError = `The alert engine did not respond to GET /users/${S.user}/rules.`;
     S.alertsError = 'The alert engine did not respond.';
     renderRules(); renderFeed(); pollStats(); return;
   }
@@ -481,19 +482,24 @@ function operandLabel(label) {
   const l = String(label || '').replace(/^value:/, '').replace(/time_period=/g, '').replace(/^field:/, '');
   return FIELD_LABEL[l] || l;
 }
-function round4(v) { return typeof v === 'number' && Math.abs(v) < 1e4 ? Math.round(v * 1e4) / 1e4 : v; }
 function checkNode(c) {
   const isNum = /^value:/.test(c.right || '');
-  const lv = c.left_value == null ? '–' : fmtNum(round4(c.left_value));
-  const rv = c.right_value == null ? '–' : fmtNum(round4(c.right_value));
-  return h('li', { class: 'check ' + (c.holds ? 'on' : 'off') },
-    h('span', { class: 'lamp ' + (c.holds ? 'on' : 'off'), 'aria-hidden': 'true' }),
+  const lv = c.left_value == null ? '–' : fmtNum(c.left_value);
+  const rv = c.right_value == null ? '–' : fmtNum(c.right_value);
+  // A crossing holds only on the tick it happens. Already past the line means it waits for the next cross.
+  const up = c.op === 'crosses_above', down = c.op === 'crosses_below';
+  const past = !c.holds && (up || down) && typeof c.left_value === 'number' && typeof c.right_value === 'number'
+    && (up ? c.left_value > c.right_value : c.left_value < c.right_value);
+  const state = c.holds ? 'on' : past ? 'past' : 'off';
+  const mark = c.holds ? '✓' : past ? (up ? 'above, waits for the next cross' : 'below, waits for the next cross') : '✗';
+  return h('li', { class: 'check ' + state },
+    h('span', { class: 'lamp ' + state, 'aria-hidden': 'true' }),
     h('span', { class: 'check-text' },
       h('span', { class: 'op-label' }, operandLabel(c.left) + ' '),
       h('b', {}, lv), ` ${OP_SYM[c.op] || c.op} `,
       isNum ? null : h('span', { class: 'op-label' }, operandLabel(c.right) + ' '),
       h('b', {}, rv)),
-    h('span', { class: 'check-mark', 'aria-label': c.holds ? 'holds' : 'does not hold' }, c.holds ? '✓' : '✗'));
+    h('span', { class: 'check-mark' + (past ? ' past' : ''), 'aria-label': c.holds ? 'holds' : past ? mark : 'does not hold' }, mark));
 }
 function renderLamps(r) {
   if (r.mode === 'news') {
@@ -693,6 +699,7 @@ function renderFeedFilter() {
 }
 function renderFeed() {
   const list = $('#feed'), note = $('#feed-note'), more = $('#feed-more');
+  FIRE_NO = firingNumbers();
   note.hidden = true; more.hidden = true;
   if (forced === 'loading' || (!S.alertsLoaded && !S.alertsError)) {
     list.setAttribute('aria-busy', 'true');
@@ -726,6 +733,22 @@ function renderFeed() {
       S.feedFilter ? h('button', { class: 'btn link', type: 'button', onclick: () => setFeedFilter('') }, 'Show all rules') : null);
   }
 }
+function hasCross(c) {
+  if (!c || typeof c !== 'object') return false;
+  if (Array.isArray(c.all)) return c.all.some(hasCross);
+  if (Array.isArray(c.any)) return c.any.some(hasCross);
+  return c.op === 'crosses_above' || c.op === 'crosses_below';
+}
+/* alert_id → n, counting each rule's firings per symbol in the order they were detected */
+function firingNumbers() {
+  const out = new Map(), seen = new Map();
+  for (const a of [...S.alerts].sort((x, y) => (x.detected_at < y.detected_at ? -1 : x.detected_at > y.detected_at ? 1 : 0))) {
+    const k = a.rule_id + '|' + a.symbol, n = (seen.get(k) || 0) + 1;
+    seen.set(k, n); out.set(a.alert_id, n);
+  }
+  return out;
+}
+let FIRE_NO = new Map();
 function renderAlert(a) {
   const r = ruleById(a.rule_id);
   const t = parseTime(a.triggered_at), d = parseTime(a.detected_at);
@@ -738,20 +761,32 @@ function renderAlert(a) {
   let lagText;
   if (lag == null) lagText = '';
   else if (lag < 0) lagText = `Detected ${fmtTime(a.detected_at)} (tick stamped ${fmtDur(-lag)} ahead of the engine clock)`;
-  else if (daily) lagText = `Detected ${fmtDur(lag)} after the candle date`;
+  else if (daily) lagText = `Detected ${fmtTime(a.detected_at)}, after the candle closed`;
+  else if (r && r.mode === 'news') lagText = lag < 1 ? 'Picked up under 1 ms after the headline was published' : `Picked up ${fmtDur(lag)} after the headline was published`;
   else if (lag < 1) lagText = `Detected under 1 ms after the ${r && r.mode === 'news' ? 'headline' : 'tick'} arrived`;
   else lagText = `Detected in ${fmtDur(lag)}`;
   return h('li', { class: 'alert' + (isNew ? ' new' : '') + (age < 2000 ? ' fresh' : ''), 'data-rule': a.rule_id || '' },
     h('div', { class: 'a-head' },
       h('span', { class: 'chip sym' }, a.symbol),
-      h('span', { class: 'a-rule' }, r ? ruleTitle(r) : 'Deleted rule'),
+      h('span', { class: 'a-rule' }, r ? ruleTitle(r) : S.rules ? 'Deleted rule' : ''),
       isNew ? h('span', { class: 'badge new-badge' }, 'New') : null),
     h('div', { class: 'a-time' },
       h('time', { datetime: a.triggered_at, title: `Triggered ${a.triggered_at}` }, daily ? `Candle ${fmtDate(a.triggered_at)}` : fmtTime(a.triggered_at)),
-      h('span', { class: 'muted' }, ` · ${rel(a.detected_at)}`)),
+      h('span', { class: 'muted' }, ` · ${rel(a.detected_at)}`),
+      fireTag(a, r)),
     headline ? h('p', { class: 'a-headline', title: a.values.news_id ? `News ${a.values.news_id}` : '' }, headline) : null,
     vals.length ? h('dl', { class: 'vals' }, vals.map(([k, v]) => h('div', {}, h('dt', {}, operandLabel(k)), h('dd', {}, typeof v === 'number' ? fmtNum(v) : String(v))))) : null,
     lagText ? h('div', { class: 'a-lag muted' }, lagText) : null);
+}
+
+function fireTag(a, r) {
+  const n = FIRE_NO.get(a.alert_id);
+  if (!n || !r) return null;
+  const cross = hasCross(r.condition);
+  return h('span', { class: 'fire-no', title: cross
+      ? `This rule fires again each time it crosses anew. This is crossing ${n} on ${a.symbol}.`
+      : `Firing ${n} of this rule on ${a.symbol}. Each firing is stored once.` },
+    ` · ${cross ? 'crossing' : 'firing'} #${n}`);
 }
 
 /* ---------- toasts ---------- */
@@ -935,7 +970,15 @@ function renderOperand(c, side) {
   const idb = `${c.id}-${side}`;
   const sideName = side === 'left' ? 'Left side' : 'Right side';
   const kind = h('select', { id: `${idb}-kind`, class: 'kind', 'aria-label': `${sideName}: type`, 'data-path': p,
-    onchange: e => { m.kind = e.target.value; B.focusFirstEmpty = true; changed(true); } },
+    onchange: e => {
+      m.kind = e.target.value;
+      if (m.kind === 'indicator') {
+        const o = c[side === 'left' ? 'right' : 'left'];
+        const priceScale = o.kind === 'price' || (o.kind === 'indicator' && PRICE_SCALE_IND.includes(o.ind.name));
+        if (priceScale && !PRICE_SCALE_IND.includes(m.ind.name)) m.ind = { ...m.ind, name: 'ema', time_period: '20', output: '' };
+      }
+      B.focusFirstEmpty = true; changed(true);
+    } },
   KINDS.map(([v, l]) => h('option', { value: v, selected: m.kind === v }, l)));
   const parts = [];
   if (m.kind === 'value') {
@@ -1112,6 +1155,7 @@ function openBuilder(spec, o = {}) {
   const dlg = $('#builder');
   if (!dlg.open) dlg.showModal();
   B.focusFirstEmpty = !!spec;
+  B.error = null;
   renderBuilder();
   focusBuilderStart();
 }
@@ -1440,10 +1484,9 @@ function start() {
   if (urlUser) setUser(urlUser, false);
   else setUser(stored || DEFAULT_USER, !!stored);
   renderStatus();
+  loadAll();
   if (!urlUser && !stored && !forced) {
-    $('#welcome').showModal();
-  } else {
-    loadAll();
+    toast(`You're viewing ${DEFAULT_USER}, a trader with rules on live data. Pick your own trader ID from the top bar.`, { duration: 9000 });
   }
   if (forced === 'builder') { forced = null; openBuilder(SHOWCASE_SPEC, { title: 'New rule' }); }
   if (forced === 'backtest') { forced = null; openStateBacktest(); }

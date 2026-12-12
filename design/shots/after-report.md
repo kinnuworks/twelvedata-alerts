@@ -12,7 +12,7 @@ URL: http://localhost:8091/?user=demo-desk
 - pass: reduced motion flag set (data-motion=reduce); look at after-reduced-motion.png
 - pass: no-WebGL fallback (data-webgl=null); look at after-no-webgl.png
     runtime.js is not loaded, so no flags are set
-- pass: first screen in about 2 s: FCP 568 ms, LCP 568 ms, load 908 ms (cold cache, 2x CPU, 20 Mbps)
+- pass: first screen in about 2 s: FCP 424 ms, LCP 424 ms, load 705 ms (cold cache, 2x CPU, 20 Mbps)
 - pass: every state passes text size, phone width and contrast at 1440 and 375 (empty, loading, error, result)
 
 ## Default AI look (anything the base reference does itself is allowed)
@@ -22,7 +22,7 @@ URL: http://localhost:8091/?user=demo-desk
 - pass: no gradient text (0)
 - pass: no glass blur everywhere (0 blurred surfaces)
 - pass: no tracked all-caps labels everywhere (34, reference has 4)
-- pass: no small mono labels outside code (197, reference has 4)
+- pass: no small mono labels outside code (200, reference has 4)
 - pass: no "A · B · C" meta strings (2)
 - pass: no 01 / 02 / 03 markers (0)
 - pass: no arrow on every link or button (0)
