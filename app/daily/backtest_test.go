@@ -194,3 +194,30 @@ func TestBacktestBatchesSymbols(t *testing.T) {
 		t.Fatalf("errors %v", res.Errors)
 	}
 }
+
+// A symbol the API rejects is remembered for the cache's lifetime: asking again for the same
+// backtest spends nothing on it.
+func TestRejectedSymbolsAreNotFetchedAgain(t *testing.T) {
+	snap := load[snapshot](t, "../../evals/public_candles.json")
+	var calls atomic.Int64
+	srv := fakeTwelveData(t, snap, "2026-12-12", &calls)
+	defer srv.Close()
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	data := NewData(twelvedata.NewClient(srv.URL, "test", twelvedata.NewLimiter(610), log))
+	data.now = func() time.Time { return time.Date(2026, 12, 12, 10, 0, 0, 0, time.UTC) }
+	r, err := rule.Compile(rule.Spec{Symbols: []string{"AAPL", "NOPE"}, Condition: json.RawMessage(`{"left":{"indicator":{"name":"rsi","interval":"1day","time_period":14}},"op":"lt","right":{"value":30}}`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := NewService(data)
+	if _, err := svc.Backtest(context.Background(), r, 30); err != nil {
+		t.Fatal(err)
+	}
+	first := calls.Load()
+	if _, err := svc.Backtest(context.Background(), r, 30); err != nil {
+		t.Fatal(err)
+	}
+	if n := calls.Load() - first; n != 0 {
+		t.Fatalf("second backtest made %d calls, want 0", n)
+	}
+}
