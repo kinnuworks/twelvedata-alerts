@@ -15,9 +15,9 @@ const MaxDays = History - 30
 
 // Fired is one firing in a backtest.
 type Fired struct {
-	Symbol      string             `json:"symbol"`
-	TriggeredAt string             `json:"triggered_at"`
-	Values      map[string]float64 `json:"values"`
+	Symbol      string         `json:"symbol"`
+	TriggeredAt string         `json:"triggered_at"`
+	Values      map[string]any `json:"values"`
 }
 
 // Result is a backtest's answer. Errors lists symbols that couldn't be loaded.
@@ -106,7 +106,7 @@ func replay(r *rule.Rule, sym string, sd *symbolData, days int) ([]Fired, []stri
 	var fired []Fired
 	for _, b := range bars[start:] {
 		env := sd.env
-		env.bar = b
+		env.bar, env.hasBar = b, true
 		if ok, vals := r.Step(env, st); ok {
 			fired = append(fired, Fired{Symbol: sym, TriggeredAt: b.Date, Values: vals})
 		}
@@ -116,8 +116,8 @@ func replay(r *rule.Rule, sym string, sd *symbolData, days int) ([]Fired, []stri
 
 // warm evaluates the rule on the day before a window, only to record values for crossings: the
 // rule still starts the window inactive and unfired.
-func warm(r *rule.Rule, env dayEnv, b Bar, st *rule.State) {
-	env.bar = b
+func warm(r *rule.Rule, env DayEnv, b Bar, st *rule.State) {
+	env.bar, env.hasBar = b, true
 	fires := st.Fires
 	r.Step(env, st)
 	st.Active, st.Fires = false, fires

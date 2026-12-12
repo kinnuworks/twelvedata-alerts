@@ -143,20 +143,21 @@ func pick(vals map[string]float64, ind rule.Indicator) (float64, bool) {
 	return 0, false
 }
 
-// dayEnv serves one symbol's data on one daily candle to rule operands.
-type dayEnv struct {
-	bar  Bar
-	inds map[string]map[string]map[string]float64 // series key -> date -> outputs
-	docs map[string]any                           // endpoint -> document
+// DayEnv serves one symbol's data on one daily candle to rule operands.
+type DayEnv struct {
+	bar    Bar
+	hasBar bool
+	inds   map[string]map[string]map[string]float64 // series key -> date -> outputs
+	docs   map[string]any                           // endpoint -> document
 }
 
-func (e dayEnv) Price() (float64, bool) { return e.bar.Close, true }
+func (e DayEnv) Price() (float64, bool) { return e.bar.Close, e.hasBar }
 
-func (e dayEnv) Indicator(i rule.Indicator) (float64, bool) {
+func (e DayEnv) Indicator(i rule.Indicator) (float64, bool) {
 	return pick(e.inds[i.SeriesKey()][e.bar.Date], i)
 }
 
-func (e dayEnv) Field(f rule.Field) (float64, bool) {
+func (e DayEnv) Field(f rule.Field) (float64, bool) {
 	doc := e.docs[f.Endpoint]
 	if doc == nil {
 		return 0, false
@@ -176,7 +177,7 @@ func (e dayEnv) Field(f rule.Field) (float64, bool) {
 // symbolData is everything one rule needs for one symbol.
 type symbolData struct {
 	bars []Bar
-	env  dayEnv
+	env  DayEnv
 }
 
 // load fetches a symbol's candles and every indicator and document the rule reads.
@@ -185,7 +186,7 @@ func (d *Data) load(ctx context.Context, r *rule.Rule, symbol string) (*symbolDa
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", symbol, err)
 	}
-	sd := &symbolData{bars: bars, env: dayEnv{inds: map[string]map[string]map[string]float64{}, docs: map[string]any{}}}
+	sd := &symbolData{bars: bars, env: DayEnv{inds: map[string]map[string]map[string]float64{}, docs: map[string]any{}}}
 	for _, ind := range r.Indicators() {
 		vals, err := d.Indicator(ctx, symbol, ind)
 		if err != nil {
@@ -204,4 +205,19 @@ func (d *Data) load(ctx context.Context, r *rule.Rule, symbol string) (*symbolDa
 		sd.env.docs[f.Endpoint] = doc
 	}
 	return sd, nil
+}
+
+// Latest returns the rule's data for a symbol on its latest closed daily candle (for rules driven by
+// events rather than candles, such as news).
+func (d *Data) Latest(ctx context.Context, r *rule.Rule, symbol string) (DayEnv, error) {
+	sd, err := d.load(ctx, r, symbol)
+	if err != nil {
+		return DayEnv{}, err
+	}
+	env := sd.env
+	if n := len(sd.bars); n > 0 {
+		env.bar = sd.bars[n-1]
+		env.hasBar = true
+	}
+	return env, nil
 }

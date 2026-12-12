@@ -18,6 +18,7 @@ type Counters struct {
 	Stream  *twelvedata.Stream
 	Limiter *twelvedata.Limiter
 	Daily   interface{ Count() int }
+	News    interface{ Count() int }
 	Alerts  interface {
 		Count(ctx context.Context) (int64, error)
 	}
@@ -50,6 +51,7 @@ func (ctl *Controller) stats(c *gin.Context) {
 		"stream":      ctl.c.Stream.Status(),
 		"credits":     gin.H{"used_this_minute": used, "per_minute": per, "used_since_start": total},
 		"daily_rules": ctl.c.Daily.Count(),
+		"news_rules":  ctl.c.News.Count(),
 		"alerts":      alerts,
 		"uptime_s":    int(time.Since(ctl.c.Started).Seconds()),
 	})

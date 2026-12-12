@@ -70,7 +70,7 @@ func (r *Repository) States(ctx context.Context) (map[string]rule.State, error) 
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := map[string]rule.State{}
 	for rows.Next() {
 		var id, sym, raw string
@@ -91,7 +91,7 @@ func (r *Repository) EvalTicks(ctx context.Context, fn func(seq int64, t Tick) e
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var seq, ts int64
 		var t Tick

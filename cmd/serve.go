@@ -18,6 +18,7 @@ import (
 	"tripwire/app/docs"
 	"tripwire/app/eval"
 	"tripwire/app/market"
+	"tripwire/app/news"
 	"tripwire/app/rule"
 	"tripwire/app/system"
 	"tripwire/platform/config"
@@ -58,7 +59,7 @@ func serve(parent context.Context, cfg config.Config) error {
 	if err != nil {
 		return err
 	}
-	defer database.Close()
+	defer func() { _ = database.Close() }()
 
 	limiter := twelvedata.NewLimiter(cfg.CreditsPerMinute)
 	client := twelvedata.NewClient(cfg.RESTBase, cfg.APIKey, limiter, log)
@@ -69,8 +70,9 @@ func serve(parent context.Context, cfg config.Config) error {
 
 	data := daily.NewData(client)
 	runner := daily.NewRunner(log, data, daily.NewRepository(database))
+	newsRunner := news.NewRunner(log, news.PressReleases{Client: client}, data, news.NewRepository(database))
 	ruleRepo := rule.NewRepository(database)
-	rules := rule.NewService(ruleRepo, map[rule.Mode]rule.Runner{rule.ModeStream: engine, rule.ModeDaily: runner})
+	rules := rule.NewService(ruleRepo, map[rule.Mode]rule.Runner{rule.ModeStream: engine, rule.ModeDaily: runner, rule.ModeNews: newsRunner})
 	alertRepo := alert.NewRepository(database)
 
 	stored, err := rules.All(ctx)
@@ -78,6 +80,7 @@ func serve(parent context.Context, cfg config.Config) error {
 		return err
 	}
 	runner.Load(stored)
+	newsRunner.Load(stored)
 
 	gin.SetMode(gin.ReleaseMode)
 	router := gin.New()
@@ -91,7 +94,7 @@ func serve(parent context.Context, cfg config.Config) error {
 	daily.NewController(daily.NewService(data), rules).Register(router)
 	eval.NewController(engine, cfg.EvalToken).Register(router)
 	docs.Controller{}.Register(router)
-	system.NewController(system.Counters{Engine: engine, Stream: stream, Limiter: limiter, Daily: runner, Alerts: alertRepo, Started: started}).Register(router)
+	system.NewController(system.Counters{Engine: engine, Stream: stream, Limiter: limiter, Daily: runner, News: newsRunner, Alerts: alertRepo, Started: started}).Register(router)
 	web.Register(router)
 
 	srv := &http.Server{Addr: cfg.Addr, Handler: router, ReadHeaderTimeout: 10 * time.Second}
@@ -106,6 +109,7 @@ func serve(parent context.Context, cfg config.Config) error {
 	go func() { errc <- engine.Run(ctx, stored) }()
 	go stream.Run(ctx)
 	go runner.Run(ctx, cfg.DailyWorkers)
+	go newsRunner.Run(ctx)
 
 	select {
 	case <-ctx.Done():

@@ -172,15 +172,14 @@ func (w *Runner) check(ctx context.Context, j job) {
 	}
 	latest := sd.bars[len(sd.bars)-1]
 	var todo []Bar
-	switch {
-	case st == nil:
+	if st == nil {
 		// A new rule: its first look is the latest closed candle, with the one before for crossings.
 		st = &dayState{State: *j.r.NewState()}
 		if n := len(sd.bars); n >= 2 {
 			warm(j.r, sd.env, sd.bars[n-2], &st.State)
 		}
 		todo = []Bar{latest}
-	default:
+	} else {
 		for _, b := range sd.bars {
 			if b.Date > st.LastDate {
 				todo = append(todo, b)
@@ -195,7 +194,7 @@ func (w *Runner) check(ctx context.Context, j job) {
 	now := w.now().UTC()
 	for _, b := range todo {
 		env := sd.env
-		env.bar = b
+		env.bar, env.hasBar = b, true
 		if fired, vals := j.r.Step(env, &st.State); fired {
 			day, _ := time.Parse("2006-01-02", b.Date)
 			alerts = append(alerts, alert.Alert{ID: newID(), UserID: j.r.UserID, RuleID: j.r.ID, Symbol: j.sym, Seq: st.Fires,

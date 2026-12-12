@@ -13,6 +13,8 @@ const (
 	ModeStream Mode = "stream"
 	// ModeDaily rules are checked once per closed daily candle.
 	ModeDaily Mode = "daily"
+	// ModeNews rules are checked once per fresh news item of their symbols.
+	ModeNews Mode = "news"
 )
 
 // Rule is one trader's rule.
@@ -52,6 +54,17 @@ func (r *Rule) Indicators() []Indicator {
 	for _, o := range r.operands {
 		if ind, ok := o.(Indicator); ok {
 			out = append(out, ind)
+		}
+	}
+	return out
+}
+
+// News lists the rule's distinct news operands.
+func (r *Rule) News() []News {
+	var out []News
+	for _, o := range r.operands {
+		if n, ok := o.(News); ok {
+			out = append(out, n)
 		}
 	}
 	return out

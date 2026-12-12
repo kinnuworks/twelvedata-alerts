@@ -57,9 +57,11 @@ func (r *Rule) compile() error {
 		return errAt("condition", "has %d comparisons; at most %d", n, MaxComparisons)
 	}
 	r.root, r.nCmp, r.operands = root, n, root.Operands()
-	daily, intraday := "", ""
+	daily, intraday, news := "", "", false
 	for _, o := range r.operands {
 		switch v := o.(type) {
+		case News:
+			news = true
 		case Indicator:
 			if v.Daily() {
 				daily = v.Key()
@@ -73,8 +75,14 @@ func (r *Rule) compile() error {
 	if daily != "" && intraday != "" {
 		return errAt("condition", "mixes daily data (%s) with an intraday interval (%s); a rule runs either on the stream or on daily candles, so split it into two rules", daily, intraday)
 	}
+	if news && intraday != "" {
+		return errAt("condition", "news rules are checked per news item and can combine with daily data and fundamentals, not with an intraday interval (%s)", intraday)
+	}
 	r.Mode = ModeStream
-	if daily != "" {
+	switch {
+	case news:
+		r.Mode = ModeNews
+	case daily != "":
 		r.Mode = ModeDaily
 	}
 	// Store the condition compactly.

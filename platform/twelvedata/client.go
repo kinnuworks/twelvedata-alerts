@@ -99,7 +99,7 @@ func (c *Client) do(ctx context.Context, u string) ([]byte, int, error) {
 	if err != nil {
 		return nil, 0, redact(err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 64<<20))
 	if err != nil {
 		return nil, 0, redact(err)

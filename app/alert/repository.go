@@ -51,7 +51,7 @@ func (r *Repository) List(ctx context.Context, userID string, since time.Time, l
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	out := []Alert{}
 	for rows.Next() {
 		var a Alert
@@ -67,7 +67,7 @@ func (r *Repository) List(ctx context.Context, userID string, since time.Time, l
 		a.UserID = userID
 		a.TriggeredAt, a.DetectedAt = time.UnixMicro(trig).UTC(), time.UnixMicro(det).UTC()
 		if err := json.Unmarshal([]byte(vals), &a.Values); err != nil {
-			a.Values = map[string]float64{}
+			a.Values = map[string]any{}
 		}
 		out = append(out, a)
 	}

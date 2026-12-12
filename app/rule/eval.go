@@ -22,7 +22,7 @@ func (r *Rule) NewState() *State { return &State{Prev: make([]Prev, r.nCmp)} }
 
 // Step evaluates the rule once against env, updates st, and reports whether the rule fires now
 // (its condition became true). On firing it returns the operand values it saw.
-func (r *Rule) Step(env Env, st *State) (bool, map[string]float64) {
+func (r *Rule) Step(env Env, st *State) (bool, map[string]any) {
 	if len(st.Prev) != r.nCmp {
 		st.Prev = make([]Prev, r.nCmp)
 	}
@@ -33,7 +33,7 @@ func (r *Rule) Step(env Env, st *State) (bool, map[string]float64) {
 		return false, nil
 	}
 	st.Fires++
-	vals := map[string]float64{}
+	vals := map[string]any{}
 	for _, o := range r.operands {
 		if o.Kind() == "value" {
 			continue

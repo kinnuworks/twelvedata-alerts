@@ -90,7 +90,7 @@ func schemas() m {
 		"Error":    m{"type": "object", "required": []string{"error"}, "properties": m{"error": m{"type": "string", "description": "<json path>: <what to fix>"}}},
 		"RuleSpec": m{"type": "object", "required": []string{"symbols", "condition"}, "properties": m{"name": m{"type": "string"}, "symbols": m{"type": "array", "minItems": 1, "items": m{"type": "string"}, "examples": []any{[]string{"EUR/USD", "BTC/USD", "AAPL"}}}, "condition": ref("Condition")}},
 		"Rule": m{"type": "object", "properties": m{"rule_id": m{"type": "string"}, "name": m{"type": "string"}, "symbols": m{"type": "array", "items": m{"type": "string"}},
-			"condition": ref("Condition"), "mode": m{"enum": []string{string(rule.ModeStream), string(rule.ModeDaily)}}, "created_at": m{"type": "string", "format": "date-time"}}},
+			"condition": ref("Condition"), "mode": m{"enum": []string{string(rule.ModeStream), string(rule.ModeDaily), string(rule.ModeNews)}}, "created_at": m{"type": "string", "format": "date-time"}}},
 		"Condition": m{"oneOf": []m{
 			{"type": "object", "required": []string{"all"}, "properties": m{"all": m{"type": "array", "minItems": 1, "items": ref("Condition")}}, "additionalProperties": false},
 			{"type": "object", "required": []string{"any"}, "properties": m{"any": m{"type": "array", "minItems": 1, "items": ref("Condition")}}, "additionalProperties": false},
@@ -112,6 +112,7 @@ func schemas() m {
 				},
 				"additionalProperties": m{"type": []string{"number", "string"}, "description": "Indicator parameters, e.g. time_period"},
 			}}},
+			{"type": "object", "required": []string{"news"}, "additionalProperties": false, "description": "1 while a fresh news item (Twelve Data /press_releases) for the symbol is handled, else 0: {\"left\": {\"news\": {}}, \"op\": \"gt\", \"right\": {\"value\": 0}} fires once per item", "properties": m{"news": m{"type": "object", "properties": m{"contains": m{"type": "string", "description": "only headlines containing this text"}}}}},
 			{"type": "object", "required": []string{"field"}, "additionalProperties": false, "properties": m{"field": m{"type": "string", "description": "<endpoint>.<path>, e.g. statistics.valuations_metrics.trailing_pe or earnings.earnings.0.surprise_prc; a number is an array index; a missing path makes the comparison false"}}},
 		}},
 		"Alert": m{"type": "object", "properties": m{"alert_id": m{"type": "string"}, "rule_id": m{"type": "string"}, "symbol": m{"type": "string"},

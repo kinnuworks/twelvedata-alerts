@@ -141,7 +141,7 @@ func (s *Stream) session(ctx context.Context) error {
 		return err
 	}
 	conn.SetReadLimit(8 << 20)
-	defer conn.CloseNow()
+	defer func() { _ = conn.CloseNow() }()
 	s.mu.Lock()
 	s.connected = true
 	s.mu.Unlock()

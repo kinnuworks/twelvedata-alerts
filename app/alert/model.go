@@ -16,7 +16,7 @@ type Alert struct {
 	TriggeredAt time.Time
 	DetectedAt  time.Time
 	DateOnly    bool // daily alerts: triggered_at is a candle date
-	Values      map[string]float64
+	Values      map[string]any
 }
 
 // TimeLayout is RFC 3339 in UTC with milliseconds.
@@ -26,14 +26,14 @@ const TimeLayout = "2006-01-02T15:04:05.000Z07:00"
 func (a Alert) MarshalJSON() ([]byte, error) {
 	vals := a.Values
 	if vals == nil {
-		vals = map[string]float64{}
+		vals = map[string]any{}
 	}
 	return json.Marshal(struct {
-		AlertID     string             `json:"alert_id"`
-		RuleID      string             `json:"rule_id"`
-		Symbol      string             `json:"symbol"`
-		TriggeredAt string             `json:"triggered_at"`
-		DetectedAt  string             `json:"detected_at"`
-		Values      map[string]float64 `json:"values"`
+		AlertID     string         `json:"alert_id"`
+		RuleID      string         `json:"rule_id"`
+		Symbol      string         `json:"symbol"`
+		TriggeredAt string         `json:"triggered_at"`
+		DetectedAt  string         `json:"detected_at"`
+		Values      map[string]any `json:"values"`
 	}{a.ID, a.RuleID, a.Symbol, a.TriggeredAt.UTC().Format(TimeLayout), a.DetectedAt.UTC().Format(TimeLayout), vals})
 }
