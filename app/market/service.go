@@ -300,7 +300,7 @@ func (s *Service) symbol(k, name string) *symbol {
 func (s *Service) addIndicator(sy *symbol, ind rule.Indicator) {
 	se, ok := sy.series[ind.Every]
 	if !ok {
-		se = &series{interval: ind.Every, dur: rule.StreamIntervals[ind.Every], inds: map[string]*calc{}}
+		se = &series{interval: ind.Every, dur: rule.StreamIntervals[ind.Every], inds: map[string]*calc{}, corrects: !sy.eval}
 		sy.series[ind.Every] = se
 	}
 	if c, ok := se.inds[ind.SeriesKey()]; ok {

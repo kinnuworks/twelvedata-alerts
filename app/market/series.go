@@ -37,6 +37,7 @@ type series struct {
 	close    float64   // the open candle's last price
 	inds     map[string]*calc
 	last     Close // the candle that closed last; Start is zero before the first
+	corrects bool  // live series take corrections, so their indicators keep the state before the last close
 	fetching bool
 	fails    int       // warm-ups failed in a row, for the retry backoff
 	keep     int       // EVAL: symbols keep their last closes so a new indicator starts from them
@@ -84,7 +85,9 @@ func (s *series) closeCandle(x Close) {
 	}
 	for _, c := range s.inds {
 		if c.warm {
-			c.before = c.ind.Clone()
+			if s.corrects {
+				c.before = c.ind.Clone()
+			}
 			c.ind.Update(x.Value)
 		} else {
 			c.pending = append(c.pending, x)
