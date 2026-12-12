@@ -30,6 +30,7 @@ type Stream struct {
 
 	mu        sync.Mutex
 	want      map[string]bool
+	order     []string // want in priority order: subscribed first
 	changed   chan struct{}
 	connected bool
 	subbed    map[string]bool
@@ -49,6 +50,7 @@ func NewStream(url, key string, log *slog.Logger, onTick func(Tick)) *Stream {
 func (s *Stream) SetSymbols(symbols []string) {
 	s.mu.Lock()
 	s.want = make(map[string]bool, len(symbols))
+	s.order = append([]string(nil), symbols...)
 	for _, sym := range symbols {
 		s.want[sym] = true
 	}
@@ -187,8 +189,8 @@ func (s *Stream) writeLoop(ctx context.Context, conn *websocket.Conn) error {
 func (s *Stream) sync(ctx context.Context, conn *websocket.Conn) error {
 	s.mu.Lock()
 	var add, drop []string
-	for sym := range s.want {
-		if !s.subbed[sym] {
+	for _, sym := range s.order {
+		if s.want[sym] && !s.subbed[sym] {
 			add = append(add, sym)
 		}
 	}
@@ -205,7 +207,6 @@ func (s *Stream) sync(ctx context.Context, conn *websocket.Conn) error {
 		delete(s.subbed, sym)
 	}
 	s.mu.Unlock()
-	sort.Strings(add)
 	sort.Strings(drop)
 	for _, batch := range chunk(drop, 1000) {
 		if err := send(ctx, conn, map[string]any{"action": "unsubscribe", "params": map[string]string{"symbols": strings.Join(batch, ",")}}); err != nil {

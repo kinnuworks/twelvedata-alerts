@@ -16,7 +16,9 @@ type APIHistory struct{ Client *twelvedata.Client }
 
 // Closes returns closed and open candles, oldest first; the engine drops the open one.
 func (h APIHistory) Closes(ctx context.Context, symbol, interval string) ([]Close, error) {
-	bars, err := h.Client.TimeSeries(ctx, symbol, interval, WarmUpBars)
+	// Stream rules can't fire until their indicators are warm, so warm-ups may use the
+	// credits held back for backtests rather than queue behind daily work.
+	bars, err := h.Client.TimeSeries(twelvedata.WithPriority(ctx), symbol, interval, WarmUpBars)
 	if err != nil {
 		return nil, err
 	}

@@ -33,7 +33,12 @@ type series struct {
 	close    float64   // the open candle's last price
 	inds     map[string]*calc
 	fetching bool
+	keep     int       // EVAL: symbols keep their last closes so a new indicator starts from them
+	hist     []float64 // those closes, oldest first
 }
+
+// EvalHistory is how many closed candles per interval an EVAL: symbol keeps.
+const EvalHistory = 2000
 
 // calc is one indicator's running computation for one symbol, shared by every rule that reads it.
 type calc struct {
@@ -61,6 +66,12 @@ func (s *series) onTick(t time.Time, price float64) {
 }
 
 func (s *series) closeCandle(x Close) {
+	if s.keep > 0 {
+		if len(s.hist) >= s.keep {
+			s.hist = append(s.hist[:0], s.hist[len(s.hist)-s.keep+1:]...)
+		}
+		s.hist = append(s.hist, x.Value)
+	}
 	for _, c := range s.inds {
 		if c.warm {
 			c.ind.Update(x.Value)

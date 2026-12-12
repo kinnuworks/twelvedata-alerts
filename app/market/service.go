@@ -258,7 +258,7 @@ func (s *Service) unregister(id string) {
 					delete(se.inds, ind.SeriesKey())
 				}
 			}
-			if len(se.inds) == 0 {
+			if len(se.inds) == 0 && !sy.eval {
 				delete(sy.series, ind.Every)
 			}
 		}
@@ -275,6 +275,13 @@ func (s *Service) symbol(k, name string) *symbol {
 	sy, ok := s.symbols[k]
 	if !ok {
 		sy = &symbol{name: name, eval: IsEval(k), series: map[string]*series{}}
+		if sy.eval {
+			// An EVAL: symbol builds every stream interval's candles from its first tick, the way
+			// a live symbol has them from /time_series.
+			for iv, d := range rule.StreamIntervals {
+				sy.series[iv] = &series{interval: iv, dur: d, inds: map[string]*calc{}, keep: EvalHistory}
+			}
+		}
 		s.symbols[k] = sy
 	}
 	return sy
@@ -294,6 +301,9 @@ func (s *Service) addIndicator(sy *symbol, ind rule.Indicator) {
 	if err != nil {
 		s.log.Error("indicator", "err", err)
 		return
+	}
+	for _, x := range se.hist {
+		calcInd.Update(x)
 	}
 	se.inds[ind.SeriesKey()] = &calc{spec: ind, ind: calcInd, refs: 1, warm: sy.eval}
 	if !sy.eval {
@@ -494,6 +504,19 @@ func (s *Service) publishSymbols() {
 			out = append(out, sy.name)
 		}
 	}
+	// If the plan's WebSocket symbol limit binds, the symbols at the end are refused. Crypto and
+	// forex trade around the clock, so they go first, then the symbols most rules watch.
+	sort.Slice(out, func(i, j int) bool {
+		a, b := strings.Contains(out[i], "/"), strings.Contains(out[j], "/")
+		if a != b {
+			return a
+		}
+		na, nb := len(s.bySymbol[key(out[i])]), len(s.bySymbol[key(out[j])])
+		if na != nb {
+			return na > nb
+		}
+		return out[i] < out[j]
+	})
 	s.sub.SetSymbols(out)
 }
 
