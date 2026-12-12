@@ -80,6 +80,11 @@ var (
 	paramTextRe = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,32}$`)
 )
 
+// engineParams are the indicator call's parameters the engine sets itself: a rule that set them
+// would change which candles come back (outputsize 3 would empty a backtest).
+var engineParams = map[string]bool{"symbol": true, "outputsize": true, "order": true, "timezone": true,
+	"format": true, "apikey": true, "start_date": true, "end_date": true, "date": true, "dp": true}
+
 // numericParam reports whether the API wants a number for parameter k (periods and deviations).
 func numericParam(k string) bool {
 	return strings.HasSuffix(k, "period") || k == "sd" || k == "multiplier" || k == "acceleration" || k == "maximum"
@@ -120,6 +125,9 @@ func parseIndicator(raw json.RawMessage, path string) (Operand, error) {
 		}
 		if !paramNameRe.MatchString(k) {
 			return nil, errAt(path, "parameter %q isn't a valid parameter name", k)
+		}
+		if engineParams[k] {
+			return nil, errAt(path+"."+k, "the engine sets %s itself; leave it out", k)
 		}
 		var f float64
 		var s string
