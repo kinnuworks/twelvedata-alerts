@@ -1,0 +1,6 @@
+/data/
+/.kit/
+/tripwire
+*.db
+*.db-wal
+*.db-shm

@@ -1,0 +1,207 @@
+// Package daily runs rules on daily candles: backtests over the last N trading days, and live daily
+// rules checked once per newly closed candle, with fundamentals through field.
+package daily
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"tripwire/app/rule"
+	"tripwire/platform/twelvedata"
+)
+
+// Bar is one closed daily candle.
+type Bar struct {
+	Date  string // YYYY-MM-DD as the API gives it
+	Close float64
+}
+
+// Data fetches daily candles, indicators and fundamentals through one credit budget, with caching.
+type Data struct {
+	client *twelvedata.Client
+	bars   *cache[[]Bar]
+	inds   *cache[map[string]map[string]float64]
+	docs   *cache[any]
+	now    func() time.Time
+}
+
+// NewData returns the daily data source.
+func NewData(client *twelvedata.Client) *Data {
+	return &Data{
+		client: client,
+		bars:   newCache[[]Bar](10*time.Minute, 20000),
+		inds:   newCache[map[string]map[string]float64](10*time.Minute, 50000),
+		docs:   newCache[any](6*time.Hour, 50000),
+		now:    time.Now,
+	}
+}
+
+// History is how many daily candles we fetch: enough for any window we serve (one credit either way).
+const History = 400
+
+// Bars returns a symbol's closed daily candles, oldest first. The newest candle is dropped while
+// it is still open: for 24-hour markets (crypto, forex) until midnight UTC, for exchanges until the
+// evening of its date in the exchange's time zone.
+func (d *Data) Bars(ctx context.Context, symbol string) ([]Bar, error) {
+	return d.bars.get(ctx, "bars|"+symbol, func(ctx context.Context) ([]Bar, error) {
+		s, err := d.client.Series(ctx, symbol, rule.DailyInterval, History)
+		if err != nil {
+			return nil, err
+		}
+		out := make([]Bar, 0, len(s.Bars))
+		for _, b := range s.Bars {
+			out = append(out, Bar{Date: b.Date[:min(10, len(b.Date))], Close: b.Close})
+		}
+		if n := len(out); n > 0 && d.isOpen(out[n-1].Date, symbol, s.Timezone) {
+			out = out[:n-1]
+		}
+		return out, nil
+	})
+}
+
+// isOpen reports whether the candle dated date is still forming.
+func (d *Data) isOpen(date, symbol, tz string) bool {
+	now := d.now().UTC()
+	if strings.Contains(symbol, "/") || tz == "" || tz == "UTC" {
+		return date >= now.Format("2006-01-02")
+	}
+	loc, err := time.LoadLocation(tz)
+	if err != nil {
+		loc = time.UTC
+	}
+	local := now.In(loc)
+	today := local.Format("2006-01-02")
+	if date > today {
+		return true
+	}
+	// US cash markets settle the daily close shortly after 16:00 local.
+	return date == today && local.Hour() < 17
+}
+
+// Indicator returns an indicator's values by date (each date maps output name -> value).
+func (d *Data) Indicator(ctx context.Context, symbol string, ind rule.Indicator) (map[string]map[string]float64, error) {
+	return d.inds.get(ctx, "ind|"+symbol+"|"+ind.SeriesKey(), func(ctx context.Context) (map[string]map[string]float64, error) {
+		pts, err := d.client.Indicator(ctx, ind.Name, symbol, rule.DailyInterval, History, ind.QueryParams())
+		if err != nil {
+			return nil, err
+		}
+		out := make(map[string]map[string]float64, len(pts))
+		for _, p := range pts {
+			out[p.Date[:min(10, len(p.Date))]] = p.Values
+		}
+		return out, nil
+	})
+}
+
+// Document returns an endpoint's response for a symbol (fundamentals), refreshed at least daily.
+// A symbol the endpoint has nothing for gives a nil document, so every comparison with it is false.
+func (d *Data) Document(ctx context.Context, endpoint, symbol string) (any, error) {
+	return d.docs.get(ctx, "doc|"+endpoint+"|"+symbol, func(ctx context.Context) (any, error) {
+		raw, err := d.client.Get(ctx, endpoint, map[string]string{"symbol": symbol})
+		var apiErr *twelvedata.APIError
+		if errors.As(err, &apiErr) && apiErr.Code != 429 && apiErr.Code < 500 {
+			return nil, nil // not available for this symbol: the path doesn't exist
+		}
+		if err != nil {
+			return nil, err
+		}
+		var doc any
+		dec := json.NewDecoder(strings.NewReader(string(raw)))
+		dec.UseNumber()
+		if err := dec.Decode(&doc); err != nil {
+			return nil, fmt.Errorf("%s %s: %w", endpoint, symbol, err)
+		}
+		return doc, nil
+	})
+}
+
+// pick chooses an indicator's output: the one asked for, else the one named like the indicator,
+// else the middle band, else the only one.
+func pick(vals map[string]float64, ind rule.Indicator) (float64, bool) {
+	if vals == nil {
+		return 0, false
+	}
+	if ind.Output != "" {
+		v, ok := vals[ind.Output]
+		return v, ok
+	}
+	if v, ok := vals[ind.Name]; ok {
+		return v, true
+	}
+	if v, ok := vals["middle_band"]; ok {
+		return v, true
+	}
+	if len(vals) == 1 {
+		for _, v := range vals {
+			return v, true
+		}
+	}
+	return 0, false
+}
+
+// dayEnv serves one symbol's data on one daily candle to rule operands.
+type dayEnv struct {
+	bar  Bar
+	inds map[string]map[string]map[string]float64 // series key -> date -> outputs
+	docs map[string]any                           // endpoint -> document
+}
+
+func (e dayEnv) Price() (float64, bool) { return e.bar.Close, true }
+
+func (e dayEnv) Indicator(i rule.Indicator) (float64, bool) {
+	return pick(e.inds[i.SeriesKey()][e.bar.Date], i)
+}
+
+func (e dayEnv) Field(f rule.Field) (float64, bool) {
+	doc := e.docs[f.Endpoint]
+	if doc == nil {
+		return 0, false
+	}
+	if v, ok := f.Lookup(doc); ok {
+		return v, true
+	}
+	// Some endpoints wrap their answer in a key named after themselves: {"statistics": {...}}.
+	if m, ok := doc.(map[string]any); ok {
+		if inner, ok := m[f.Endpoint]; ok {
+			return f.Lookup(inner)
+		}
+	}
+	return 0, false
+}
+
+// symbolData is everything one rule needs for one symbol.
+type symbolData struct {
+	bars []Bar
+	env  dayEnv
+}
+
+// load fetches a symbol's candles and every indicator and document the rule reads.
+func (d *Data) load(ctx context.Context, r *rule.Rule, symbol string) (*symbolData, error) {
+	bars, err := d.Bars(ctx, symbol)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", symbol, err)
+	}
+	sd := &symbolData{bars: bars, env: dayEnv{inds: map[string]map[string]map[string]float64{}, docs: map[string]any{}}}
+	for _, ind := range r.Indicators() {
+		vals, err := d.Indicator(ctx, symbol, ind)
+		if err != nil {
+			return nil, fmt.Errorf("%s %s: %w", symbol, ind.Name, err)
+		}
+		sd.env.inds[ind.SeriesKey()] = vals
+	}
+	for _, f := range r.Fields() {
+		if _, ok := sd.env.docs[f.Endpoint]; ok {
+			continue
+		}
+		doc, err := d.Document(ctx, f.Endpoint, symbol)
+		if err != nil {
+			return nil, fmt.Errorf("%s %s: %w", symbol, f.Endpoint, err)
+		}
+		sd.env.docs[f.Endpoint] = doc
+	}
+	return sd, nil
+}

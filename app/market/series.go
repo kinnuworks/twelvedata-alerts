@@ -1,0 +1,88 @@
+package market
+
+import (
+	"time"
+
+	"tripwire/app/market/indicator"
+	"tripwire/app/rule"
+)
+
+// Tick is one price for one symbol, from the WebSocket or from POST /eval/ticks.
+type Tick struct {
+	Symbol string    `json:"symbol"`
+	Price  float64   `json:"price"`
+	Time   time.Time `json:"timestamp"`
+}
+
+// symbol is everything the engine knows about one symbol.
+type symbol struct {
+	name   string
+	eval   bool // EVAL: symbols: ticks only from /eval/ticks, time from their timestamps, no warm-up
+	price  float64
+	has    bool
+	last   time.Time
+	series map[string]*series // by interval
+}
+
+// series builds one interval's candles from ticks and feeds their closes to its indicators.
+type series struct {
+	interval string
+	dur      time.Duration
+	open     bool
+	bucket   time.Time // the open candle's start
+	close    float64   // the open candle's last price
+	inds     map[string]*calc
+	fetching bool
+}
+
+// calc is one indicator's running computation for one symbol, shared by every rule that reads it.
+type calc struct {
+	spec    rule.Indicator
+	ind     indicator.Indicator
+	refs    int
+	warm    bool      // has its history (always true for EVAL: symbols)
+	pending []float64 // closes seen before the warm-up arrived
+}
+
+func bucketOf(t time.Time, d time.Duration) time.Time { return t.Truncate(d) }
+
+// onTick rolls the candle: a candle closes when the first tick of the next interval arrives.
+func (s *series) onTick(t time.Time, price float64) {
+	b := bucketOf(t, s.dur)
+	switch {
+	case !s.open:
+		s.open, s.bucket, s.close = true, b, price
+	case b.After(s.bucket):
+		s.closeCandle(s.close)
+		s.bucket, s.close = b, price
+	default:
+		s.close = price
+	}
+}
+
+func (s *series) closeCandle(x float64) {
+	for _, c := range s.inds {
+		if c.warm {
+			c.ind.Update(x)
+		} else {
+			c.pending = append(c.pending, x)
+		}
+	}
+}
+
+// env serves a symbol's data to rule operands.
+type env struct{ s *symbol }
+
+func (e env) Price() (float64, bool) { return e.s.price, e.s.has }
+
+func (e env) Indicator(i rule.Indicator) (float64, bool) {
+	se, ok := e.s.series[i.Every]
+	if !ok {
+		return 0, false
+	}
+	c, ok := se.inds[i.SeriesKey()]
+	if !ok || !c.warm {
+		return 0, false
+	}
+	return c.ind.Value(i.Output)
+}
