@@ -172,3 +172,13 @@ func TestFieldLookup(t *testing.T) {
 		}
 	}
 }
+
+func TestSymbolsKeepTheirCase(t *testing.T) {
+	r, err := Compile(Spec{Symbols: []string{" eur/usd", "EUR/USD", "Eval:x"}, Condition: json.RawMessage(`{"left":{"price":{}},"op":"gt","right":{"value":1}}`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Symbols) != 2 || r.Symbols[0] != "eur/usd" || r.Symbols[1] != "Eval:x" {
+		t.Fatalf("symbols %q", r.Symbols)
+	}
+}

@@ -28,12 +28,13 @@ func Compile(spec Spec) (*Rule, error) {
 	seen := map[string]bool{}
 	symbols := make([]string, 0, len(spec.Symbols))
 	for i, s := range spec.Symbols {
-		s = strings.ToUpper(strings.TrimSpace(s))
+		s = strings.TrimSpace(s)
 		if s == "" || len(s) > 64 || strings.ContainsAny(s, " ,\t\n") {
 			return nil, errAt(fmt.Sprintf("symbols[%d]", i), "must be a symbol such as AAPL, EUR/USD or BTC/USD")
 		}
-		if !seen[s] {
-			seen[s] = true
+		// Symbols keep the case they were written in; duplicates differ only in case.
+		if k := strings.ToUpper(s); !seen[k] {
+			seen[k] = true
 			symbols = append(symbols, s)
 		}
 	}
