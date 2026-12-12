@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"html"
 	"log/slog"
 	"sort"
 	"strings"
@@ -51,6 +52,7 @@ func (p PressReleases) Latest(ctx context.Context, symbol string) ([]Item, error
 	for _, it := range r.Items {
 		id := fmt.Sprint(it["id"])
 		title, _ := it["title"].(string)
+		title = html.UnescapeString(title) // the API sends HTML entities ("&amp;")
 		ds, _ := it["datetime"].(string)
 		t, err := twelvedata.ParseTime(ds)
 		if err != nil || id == "" || id == "<nil>" {
