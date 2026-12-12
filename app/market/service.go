@@ -361,6 +361,37 @@ func (s *Service) applyWarmUp(name, interval string, closes []Close, err error) 
 	if se.open {
 		cutoff = se.bucket
 	}
+	// The API publishes a closed candle some seconds after it closes. If history stops short of
+	// the candle just before the stream's own, and that candle closed only moments ago, ask again
+	// shortly rather than leave a gap in the indicators.
+	for _, c := range se.inds {
+		if c.warm {
+			continue
+		}
+		limit := cutoff
+		if len(c.pending) > 0 && c.pending[0].Start.Before(limit) {
+			limit = c.pending[0].Start
+		}
+		want := limit.Add(-se.dur)
+		var last time.Time
+		for _, h := range closes {
+			if h.Start.Before(limit) && h.Start.After(last) {
+				last = h.Start
+			}
+		}
+		if len(closes) > 0 && last.Before(want) && s.now().Sub(limit) < WarmUpPatience {
+			se.fetching = true
+			time.AfterFunc(WarmUpRetry, func() {
+				s.jobs <- func() {
+					se.fetching = false
+					if sy := s.symbols[key(name)]; sy != nil && sy.series[interval] == se {
+						s.warmUp(sy, se)
+					}
+				}
+			})
+			return
+		}
+	}
 	for _, c := range se.inds {
 		if c.warm {
 			continue
@@ -472,6 +503,13 @@ func (s *Service) apply(t Tick, replay bool) ([]alert.Alert, []StateRow) {
 	}
 	return alerts, states
 }
+
+// WarmUpRetry is how long to wait before asking again for history that lacks the newest closed
+// candle; WarmUpPatience is how long after that candle closed we keep asking.
+var (
+	WarmUpRetry    = 10 * time.Second
+	WarmUpPatience = 2 * time.Minute
+)
 
 // latencyWindow is how many recent live ticks the percentiles cover.
 const latencyWindow = 4096
