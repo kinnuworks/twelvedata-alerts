@@ -26,6 +26,7 @@ type Runner struct {
 	next  map[string]time.Time // rule|symbol -> when to look for a new candle
 	busy  map[string]bool
 	jobs  chan job
+	kick  chan struct{} // a new rule asks for a sweep soon
 }
 
 type job struct {
@@ -36,7 +37,7 @@ type job struct {
 // NewRunner returns the daily runner; call Run to start it.
 func NewRunner(log *slog.Logger, data *Data, repo *Repository) *Runner {
 	return &Runner{log: log, data: data, repo: repo, now: time.Now, rules: map[string]*rule.Rule{},
-		next: map[string]time.Time{}, busy: map[string]bool{}, jobs: make(chan job, 1<<16)}
+		next: map[string]time.Time{}, busy: map[string]bool{}, jobs: make(chan job, 1<<16), kick: make(chan struct{}, 1)}
 }
 
 // Load registers stored daily rules at startup.
@@ -58,8 +59,11 @@ func (w *Runner) Add(_ context.Context, r *rule.Rule, persist func(int64) error)
 	w.mu.Lock()
 	w.rules[r.ID] = r
 	w.mu.Unlock()
-	for _, sym := range r.Symbols {
-		w.enqueue(job{r, sym})
+	// The next sweep finds it due (it has no next check yet) and fetches its data in a batch
+	// with every other rule created meanwhile.
+	select {
+	case w.kick <- struct{}{}:
+	default:
 	}
 	return nil
 }
@@ -112,6 +116,17 @@ func (w *Runner) Run(ctx context.Context, workers int) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
+			w.sweep(ctx)
+		case <-w.kick:
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(KickDelay):
+			}
+			select { // kicks sent while waiting are covered by this sweep
+			case <-w.kick:
+			default:
+			}
 			w.sweep(ctx)
 		}
 	}
@@ -294,3 +309,7 @@ func (w *Runner) Status(ctx context.Context, r *rule.Rule) []SymbolStatus {
 	}
 	return out
 }
+
+// KickDelay is how long a new rule waits for others created with it, so their first data comes
+// in one batched fetch.
+var KickDelay = time.Second
