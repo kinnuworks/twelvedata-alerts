@@ -403,3 +403,13 @@ input.fieldpath { min-width: 240px; }
 .hero-agents code { font-family: var(--mono); color: var(--ink-2); }
 .hero-agents a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .hero-agents a:hover { color: var(--ink); }
+
+/* the draft's backtest inside the builder */
+.b-bt { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+.b-bt-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 12px; }
+.b-bt-head h3 { margin: 0; font-size: var(--read); }
+.b-bt-stale { display: none; flex-basis: 100%; margin: 0; }
+.b-bt.stale .b-bt-stale { display: block; }
+.b-bt.stale .bt-result { opacity: .45; }
+.tpl-buttons { min-width: 0; }
+.tpl-buttons .btn { white-space: normal; text-align: left; max-width: 100%; }

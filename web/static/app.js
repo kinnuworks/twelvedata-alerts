@@ -1019,6 +1019,9 @@ function updateDerived(o = {}) {
   put($('#b-preview'), ...sentenceNode(spec.condition, spec.symbols).childNodes);
   if (spec.symbols.length > 1) $('#b-preview').append(h('span', { class: 'muted' }, ` — on ${spec.symbols.join(', ')}`));
   else if (!spec.symbols.length) $('#b-preview').append(h('span', { class: 'muted' }, ' — add a symbol'));
+  const bt = $('#b-bt');
+  if (!bt.hidden && BB.key) bt.classList.toggle('stale', draftKey(spec) !== BB.key);
+  $('#b-bt-run').hidden = a.mode === 'news';
   const badge = $('#b-mode');
   badge.className = 'badge mode-' + a.mode;
   badge.textContent = { news: 'Headlines', daily: 'Daily close', stream: 'Live stream' }[a.mode];
@@ -1103,7 +1106,7 @@ function validateLocal(spec) {
 /* --- open / save --- */
 function openBuilder(spec, o = {}) {
   closeTraderPop();
-  if (spec) loadSpec(JSON.parse(JSON.stringify(spec)));
+  if (spec) { loadSpec(JSON.parse(JSON.stringify(spec))); resetDraftBacktest(); }
   else if (!B.root) loadSpec(null);
   $('#builder-h').textContent = o.title || (spec ? 'New rule' : B.symbols.length || B.name ? 'New rule (draft kept)' : 'New rule');
   const dlg = $('#builder');
@@ -1133,6 +1136,7 @@ async function saveRule() {
     S.rules = (S.rules || []).concat(rule);
     S.flash = rule.rule_id; S.ruleFilter = ''; $('#rule-filter').value = '';
     B.root = null; B.name = ''; B.symbols = [];
+    resetDraftBacktest();
     $('#builder').dataset.noRestore = '1';
     $('#builder').close();
     renderRules(); renderFeedFilter(); renderFeed();
@@ -1146,6 +1150,63 @@ async function saveRule() {
     focusErr(placeError());
   } finally {
     B.saving = false; btn.disabled = false; btn.textContent = 'Save rule';
+  }
+}
+
+/* --- backtest the draft before saving: POST /users/{id}/backtest, nothing is saved --- */
+const BB = { gen: 0, key: '', days: 30 };
+function draftKey(spec) { return JSON.stringify([spec.symbols, spec.condition]); }
+function resetDraftBacktest() { BB.gen++; BB.key = ''; const out = $('#b-bt'); out.hidden = true; out.classList.remove('stale'); put(out); }
+function draftBtHead() {
+  return h('div', { class: 'b-bt-head' },
+    h('h3', { id: 'b-bt-h' }, `Backtest: last ${BB.days} trading days`),
+    h('span', { class: 'hint' }, 'Not saved. Replays closed daily candles.'),
+    h('p', { class: 'hint warn b-bt-stale' }, 'The rule changed after this run. Backtest again to update it.'));
+}
+function intradayBox(spec) {
+  return h('div', { class: 'state-box', role: 'alert' },
+    h('h3', {}, 'Intraday rules can’t be replayed'),
+    h('p', {}, 'Backtests replay closed daily candles, and this rule reads intraday intervals. Switch its indicators to 1day to see how the daily version would have fired.'),
+    h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn', id: 'b-bt-daily', onclick: () => {
+      loadSpec({ name: B.name, symbols: spec.symbols, condition: toDaily(spec.condition) }); backtestDraft();
+    } }, 'Switch to 1day and replay')));
+}
+async function backtestDraft() {
+  const pendingSym = $('#b-sym-input').value;
+  if (pendingSym.trim()) { addSymbols(pendingSym); $('#b-sym-input').value = ''; }
+  const spec = serialize();
+  const local = validateLocal(spec);
+  if (local) { B.error = { ...local, full: `${local.path}: ${local.msg}` }; focusErr(placeError()); return; }
+  const a = analyze(spec.condition);
+  const rule = { ...spec, mode: a.mode };
+  const out = $('#b-bt'), btn = $('#b-bt-run'), gen = ++BB.gen;
+  BB.key = draftKey(spec);
+  out.hidden = false; out.classList.remove('stale');
+  put(out, draftBtHead(), h('div', { class: 'state-box', 'aria-busy': 'true' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }),
+    ` Replaying ${BB.days} daily candles for ${spec.symbols.join(', ')}…`));
+  out.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  if (a.intraday) { put(out, draftBtHead(), intradayBox(spec)); return; }
+  btn.disabled = true; btn.textContent = 'Replaying…';
+  try {
+    const res = await api('POST', `${U()}/backtest?days=${BB.days}`, spec);
+    if (gen !== BB.gen) return;
+    put(out, draftBtHead(), renderBtResult(rule, res));
+  } catch (e) {
+    if (gen !== BB.gen) return;
+    if (e.status === 400 && a.intraday) {
+      put(out, draftBtHead(), intradayBox(spec));
+    } else if (e.status === 400) {
+      resetDraftBacktest();
+      B.error = parseApiError(e.message); focusErr(placeError());
+    } else {
+      put(out, draftBtHead(), h('div', { class: 'state-box error', role: 'alert' },
+        h('h3', {}, 'Backtest unavailable'),
+        h('p', {}, e.status === 502 ? 'The engine couldn’t load daily candles from Twelve Data.' : 'The engine couldn’t run the backtest.'),
+        h('p', { class: 'muted mono' }, e.message),
+        h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn primary', onclick: () => backtestDraft() }, 'Try again'))));
+    }
+  } finally {
+    if (gen === BB.gen) { btn.disabled = false; btn.textContent = `Backtest ${BB.days} days`; }
   }
 }
 
@@ -1343,6 +1404,7 @@ function wire() {
     onclick: () => { loadSpec(JSON.parse(JSON.stringify(t.spec))); B.focusFirstEmpty = true; renderBuilder(); focusBuilderStart(); } }, t.label)));
   $('#b-clear').addEventListener('click', () => { loadSpec(null); $('#b-sym-input').focus(); });
   $('#b-save').addEventListener('click', saveRule);
+  $('#b-bt-run').addEventListener('click', backtestDraft);
   $('#builder').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); saveRule(); } });
   $('#b-json').addEventListener('input', onJsonInput);
   $('#b-json').addEventListener('blur', () => { if ($('#b-json-status').classList.contains('ok')) updateDerived(); });
@@ -1385,6 +1447,7 @@ function start() {
   }
   if (forced === 'builder') { forced = null; openBuilder(SHOWCASE_SPEC, { title: 'New rule' }); }
   if (forced === 'backtest') { forced = null; openStateBacktest(); }
+  if (forced === 'draft') { forced = null; openBuilder(TEMPLATES[2].spec, { title: 'New rule' }); backtestDraft(); }
 
   setInterval(() => { if (!forced && (!S.sseOpen || Date.now() - S.lastPoll > SAFETY_POLL_MS)) pollAlerts(); }, ALERT_POLL_MS);
   setInterval(pollStatuses, STATUS_POLL_MS);

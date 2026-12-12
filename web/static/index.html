@@ -125,6 +125,8 @@
         <div id="b-tree" aria-labelledby="b-cond-label"></div>
       </div>
 
+      <section id="b-bt" class="b-bt" aria-live="polite" aria-labelledby="b-bt-h" hidden></section>
+
       <details id="b-json-box" class="json-box">
         <summary>JSON <span class="muted">(editable: paste a rule body or a condition to load it)</span></summary>
         <label class="sr-only" for="b-json">Rule JSON</label>
@@ -144,6 +146,7 @@
       <div class="foot-actions">
         <span class="hint kbd-hint"><kbd>Ctrl</kbd>/<kbd>&#8984;</kbd>+<kbd>Enter</kbd> saves</span>
         <button class="btn" type="button" data-close>Cancel</button>
+        <button id="b-bt-run" class="btn" type="button">Backtest 30 days</button>
         <button id="b-save" class="btn primary" type="button">Save rule</button>
       </div>
     </footer>
